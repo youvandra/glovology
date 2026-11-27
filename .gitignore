@@ -12,3 +12,5 @@ CLAUDE.md
 video/
 notes/
 *.ehpk
+.env.*
+!.env.example

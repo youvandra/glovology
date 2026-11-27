@@ -2,6 +2,7 @@ import { guardProtocol } from "@app/core/guard";
 import { endRun, next, startRun } from "@app/core/runner";
 import { describe, expect, it, vi } from "vitest";
 import { createApp } from "./app";
+import { Limits } from "./limits";
 import { LlmUnavailable } from "./llm";
 import { blocksToText, notionId, runLogBlocks } from "./notion-format";
 
@@ -93,5 +94,47 @@ describe("notion format", () => {
       "425c84df28ad8194952fc3355a6dd736",
     );
     expect(notionId("hello")).toBeNull();
+  });
+});
+
+describe("limits", () => {
+  const small = () => new Limits({ parse: 1, notion_read: 1, run_log: 1, alert: 1 }, 3);
+
+  it("falls back to the line splitter once the model's daily cap is used", async () => {
+    const reply = JSON.stringify({ steps: [{ text: "Add 200 µL buffer", source: "Add 200 µL buffer." }] });
+    const complete = vi.fn(async () => reply);
+    const app = createApp(
+      { complete, readProtocol: vi.fn(), writeRunLog: vi.fn(), sendAlert: vi.fn(async () => {}) },
+      small(),
+    );
+    const first = (await (await post(app, "/api/parse", { text: PROTOCOL })).json()) as { mode: string };
+    const second = (await (await post(app, "/api/parse", { text: PROTOCOL })).json()) as {
+      mode: string;
+      note: string;
+    };
+    expect(first.mode).toBe("model");
+    expect(second.mode).toBe("offline");
+    expect(second.note).toContain("daily limit");
+    expect(complete).toHaveBeenCalledTimes(1);
+  });
+
+  it("answers 503 when the alert cap is used and 429 past the per-minute limit", async () => {
+    const app = createApp(
+      { complete: vi.fn(), readProtocol: vi.fn(), writeRunLog: vi.fn(), sendAlert: vi.fn(async () => {}) },
+      small(),
+    );
+    expect((await post(app, "/api/alert", { text: "hi" })).status).toBe(200);
+    expect((await post(app, "/api/alert", { text: "hi" })).status).toBe(503);
+    expect((await post(app, "/api/alert", { text: "hi" })).status).toBe(503);
+    expect((await post(app, "/api/alert", { text: "hi" })).status).toBe(429);
+  });
+
+  it("allows any origin and resets caps on a new UTC day", async () => {
+    const res = await appWith("{}").request("/api/health", { headers: { origin: "https://example.org" } });
+    expect(res.headers.get("access-control-allow-origin")).toBe("*");
+    const limits = small();
+    expect(limits.takeDaily("alert", Date.UTC(2026, 10, 27, 23))).toBe(true);
+    expect(limits.takeDaily("alert", Date.UTC(2026, 10, 27, 23, 30))).toBe(false);
+    expect(limits.takeDaily("alert", Date.UTC(2026, 10, 28, 0, 1))).toBe(true);
   });
 });

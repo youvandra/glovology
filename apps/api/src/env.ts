@@ -8,6 +8,8 @@ function read(name: string): string | undefined {
 
 export const env = {
   port: Number(read("API_PORT") ?? 8787),
+  /** Bind address; the server keeps it on loopback behind nginx. */
+  host: read("API_HOST") ?? "127.0.0.1",
   llm: {
     baseUrl: read("LLM_BASE_URL") ?? "https://ai.sumopod.com/v1",
     apiKey: read("LLM_API_KEY"),
