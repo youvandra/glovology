@@ -1,0 +1,25 @@
+// The only reader of process.env for the API. Each integration is optional: when its variables
+// are missing the route says so in plain words instead of failing at start.
+
+function read(name: string): string | undefined {
+  const value = process.env[name]?.trim();
+  return value ? value : undefined;
+}
+
+export const env = {
+  port: Number(read("API_PORT") ?? 8787),
+  llm: {
+    baseUrl: read("LLM_BASE_URL") ?? "https://ai.sumopod.com/v1",
+    apiKey: read("LLM_API_KEY"),
+    model: read("LLM_MODEL") ?? "deepseek-v4.1-flash",
+  },
+  notion: {
+    token: read("NOTION_TOKEN"),
+    /** Page under which each run log is created. */
+    logParentId: read("NOTION_LOG_PARENT_ID"),
+  },
+  telegram: {
+    token: read("TELEGRAM_BOT_TOKEN"),
+    chatId: read("TELEGRAM_CHAT_ID"),
+  },
+} as const;
