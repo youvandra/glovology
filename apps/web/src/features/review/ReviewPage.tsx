@@ -1,4 +1,4 @@
-import { canStart, type GuardedStep, guardStep } from "@app/core/guard";
+import { canStart, type GuardedStep, guardStep, isBlocking } from "@app/core/guard";
 import { useState } from "react";
 import { Button } from "../../components/ui/Button";
 
@@ -95,7 +95,7 @@ export function ReviewPage({ title, protocol, initial, mode, note, onBack, onSta
                 {step.issues.map((issue) => (
                   <li
                     key={`${issue.code}-${issue.raw ?? ""}`}
-                    className={`text-app-label ${issue.code === "dropped_quantity" || issue.code === "out_of_range" ? "text-warn" : "text-danger"}`}
+                    className={`text-app-label ${isBlocking(issue.code) ? "text-danger" : "text-warn"}`}
                   >
                     {issue.message}
                   </li>

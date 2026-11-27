@@ -105,8 +105,59 @@ export function extractNumbers(text: string): string[] {
   return [...text.matchAll(ANY_NUMBER)].map((m) => normalizeNumber(m[0]));
 }
 
+/** "1.0" and "1", "0.50" and "0.5" are the same number; ranges compare end by end. */
+export function numberKey(value: string): string {
+  return value
+    .split("-")
+    .map((end) => {
+      const n = Number.parseFloat(end);
+      return Number.isFinite(n) ? String(n) : end;
+    })
+    .join("-");
+}
+
 export function sameQuantity(a: Quantity, b: Quantity): boolean {
-  return a.value === b.value && a.unit === b.unit;
+  return numberKey(a.value) === numberKey(b.value) && a.unit === b.unit;
+}
+
+// Spelled numbers a step may use for a digit in the source, or the other way round. "one" and
+// "once" are left out: "each one" and "once the pellet dries" are not counts.
+const NUMBER_WORDS: Record<string, string> = {
+  two: "2",
+  three: "3",
+  four: "4",
+  five: "5",
+  six: "6",
+  seven: "7",
+  eight: "8",
+  nine: "9",
+  ten: "10",
+  eleven: "11",
+  twelve: "12",
+  thirteen: "13",
+  fourteen: "14",
+  fifteen: "15",
+  sixteen: "16",
+  seventeen: "17",
+  eighteen: "18",
+  nineteen: "19",
+  twenty: "20",
+  thirty: "30",
+  forty: "40",
+  fifty: "50",
+  sixty: "60",
+  ninety: "90",
+  hundred: "100",
+  twice: "2 times",
+  thrice: "3 times",
+  dozen: "12",
+  half: "0.5",
+};
+const NUMBER_WORD = new RegExp(`\\b(?:an?\\s+)?(${Object.keys(NUMBER_WORDS).join("|")})\\b`, "gi");
+
+/** Writes spelled numbers as digits so "invert ten times" is checked like "invert 10 times". */
+export function wordsToDigits(text: string): string {
+  return text.replace(NUMBER_WORD, (_, word: string) => NUMBER_WORDS[word.toLowerCase()] ?? word);
 }
 
 const SECONDS: Record<string, number> = { s: 1, min: 60, h: 3600, day: 86_400 };

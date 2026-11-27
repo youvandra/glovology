@@ -1,13 +1,16 @@
 // The number guard. A model drafts the steps; this file decides what may reach the lens.
-// Rule: every quantity and every bare number shown in a step must appear, as written, in the
-// protocol sentence the step quotes. Anything else blocks the step until a person edits it.
+// Rule: every quantity and every bare number shown in a step must appear in the protocol sentence
+// the step quotes. "1.0 mL" equals "1 mL" and "ten" equals "10"; any other number blocks the step
+// until a person edits it.
 
 import {
   durationSeconds,
   extractNumbers,
   extractQuantities,
+  numberKey,
   type Quantity,
   sameQuantity,
+  wordsToDigits,
 } from "./quantities";
 
 export type DraftStep = {
@@ -23,6 +26,7 @@ export type IssueCode =
   | "unit_mismatch"
   | "bare_number_not_in_source"
   | "dropped_quantity"
+  | "dropped_number"
   | "out_of_range";
 
 export type Issue = { code: IssueCode; message: string; raw?: string };
@@ -45,8 +49,34 @@ const BLOCKING: ReadonlySet<IssueCode> = new Set([
   "bare_number_not_in_source",
 ]);
 
+/** Blocking issues stop the run; the others need a person's tick in review. */
+export function isBlocking(code: IssueCode): boolean {
+  return BLOCKING.has(code);
+}
+
 export function normalizeSpace(text: string): string {
-  return text.replace(/[‐-‒]/g, "-").replace(/\s+/g, " ").trim();
+  return text
+    .replace(/[‐-―−]/g, "-")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * The form used to find a quoted source in the protocol. Models retype curly quotes, the micro
+ * sign (µ, μ, u) and dashes, so both sides are compared after folding those.
+ */
+function matchForm(text: string): string {
+  return normalizeSpace(text)
+    .replace(/[‘’‚‛′]/g, "'")
+    .replace(/[“”„‟″]/g, '"')
+    .replace(/μ/g, "µ")
+    .replace(/(\d\s?)u(?=[LlgM]\b)/g, "$1µ")
+    .toLowerCase();
+}
+
+/** "3. Add" and "Step 3:" number the list; they are not part of the instruction. */
+function withoutListNumbers(text: string): string {
+  return text.replace(/(^|\s)(?:step\s+)?\d+[.):]\s+(?=[A-Z])/gi, "$1");
 }
 
 type Range = { min: number; max: number; base: string };
@@ -85,12 +115,17 @@ function rangeIssue(q: Quantity): Issue | null {
   };
 }
 
+/** Numbers outside the quantities already read from the text. */
+function bareNumbers(text: string, quantities: Quantity[]): string[] {
+  return extractNumbers(quantities.reduce((t, q) => t.replace(q.raw, " "), text));
+}
+
 export function guardStep(draft: DraftStep, protocol: string, index: number): GuardedStep {
   const issues: Issue[] = [];
-  const source = normalizeSpace(draft.source);
-  const text = normalizeSpace(draft.text);
+  const source = wordsToDigits(normalizeSpace(draft.source));
+  const text = wordsToDigits(normalizeSpace(draft.text));
 
-  if (source.length === 0 || !normalizeSpace(protocol).includes(source)) {
+  if (source.length === 0 || !matchForm(protocol).includes(matchForm(draft.source))) {
     issues.push({
       code: "source_not_found",
       message: "The quoted source is not in the protocol text.",
@@ -102,7 +137,7 @@ export function guardStep(draft: DraftStep, protocol: string, index: number): Gu
 
   for (const q of shown) {
     if (inSource.some((s) => sameQuantity(s, q))) continue;
-    const sameNumber = inSource.find((s) => s.value === q.value && s.kind === q.kind);
+    const sameNumber = inSource.find((s) => numberKey(s.value) === numberKey(q.value) && s.kind === q.kind);
     issues.push(
       sameNumber
         ? {
@@ -115,11 +150,10 @@ export function guardStep(draft: DraftStep, protocol: string, index: number): Gu
   }
 
   // Numbers outside quantities ("repeat 3 times", "tube 2") must also be in the source.
-  const quantitySpans = shown.map((q) => q.raw);
-  const bare = extractNumbers(quantitySpans.reduce((t, raw) => t.replace(raw, " "), text));
-  const sourceNumbers = new Set(extractNumbers(source));
+  const bare = bareNumbers(text, shown);
+  const sourceNumbers = new Set(extractNumbers(source).map(numberKey));
   for (const n of bare) {
-    if (!sourceNumbers.has(n)) {
+    if (!sourceNumbers.has(numberKey(n))) {
       issues.push({ code: "bare_number_not_in_source", message: `${n} is not in the protocol.`, raw: n });
     }
   }
@@ -130,6 +164,18 @@ export function guardStep(draft: DraftStep, protocol: string, index: number): Gu
         code: "dropped_quantity",
         message: `Protocol gives ${s.raw}; the step leaves it out.`,
         raw: s.raw,
+      });
+    }
+  }
+
+  // A count the source gives ("invert 6 times") and the step leaves out is flagged like a quantity.
+  const stepNumbers = new Set(extractNumbers(text).map(numberKey));
+  for (const n of new Set(bareNumbers(withoutListNumbers(source), inSource))) {
+    if (!stepNumbers.has(numberKey(n))) {
+      issues.push({
+        code: "dropped_number",
+        message: `Protocol gives ${n} here; the step leaves it out.`,
+        raw: n,
       });
     }
   }

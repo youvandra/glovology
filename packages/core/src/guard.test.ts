@@ -77,7 +77,46 @@ describe("guardStep", () => {
       PROTOCOL,
       3,
     );
-    expect(step.issues.map((i) => i.code)).toEqual(["bare_number_not_in_source"]);
+    expect(step.issues.map((i) => i.code)).toEqual(["bare_number_not_in_source", "dropped_number"]);
+  });
+
+  it("checks spelled numbers like digits", () => {
+    const source = "Invert the tube 6 times.";
+    const words = guardStep({ text: "Invert ten times", source }, source, 0);
+    expect(words.status).toBe("blocked");
+    expect(words.issues[0]?.code).toBe("bare_number_not_in_source");
+    const same = guardStep({ text: "Invert six times", source }, source, 0);
+    expect(same.status).toBe("ok");
+    const spelledSource = "Incubate for five minutes, mix twice.";
+    expect(
+      guardStep({ text: "Incubate 5 min, mix 2 times", source: spelledSource }, spelledSource, 0).status,
+    ).toBe("ok");
+  });
+
+  it("flags a count the step leaves out, and skips list numbers", () => {
+    const source = "3. Invert the tube 6 times.";
+    const step = guardStep({ text: "Invert gently", source }, source, 0);
+    expect(step.status).toBe("flagged");
+    expect(step.issues.map((i) => `${i.code} ${i.raw}`)).toEqual(["dropped_number 6"]);
+  });
+
+  it("treats 1.0 mL and 1 mL as the same number", () => {
+    const source = "Add 1 mL buffer.";
+    expect(guardStep({ text: "Add 1.0 mL buffer", source }, source, 0).status).toBe("ok");
+    expect(guardStep({ text: "Add 1.5 mL buffer", source }, source, 0).status).toBe("blocked");
+  });
+
+  it("finds a source retyped with other quotes, micro sign or dashes", () => {
+    const protocol = "Add 250 µL of \u201cP1\u201d buffer and incubate 2\u20133 h.";
+    const step = guardStep(
+      {
+        text: "Add 250 µL P1 buffer, incubate 2-3 h",
+        source: `Add 250 uL of "P1" buffer and incubate 2-3 h.`,
+      },
+      protocol,
+      0,
+    );
+    expect(step.issues.map((i) => i.code)).not.toContain("source_not_found");
   });
 
   it("flags a quantity the step dropped, without blocking it", () => {
