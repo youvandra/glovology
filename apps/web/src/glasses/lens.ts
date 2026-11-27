@@ -1,0 +1,106 @@
+// Draws a LensView on the glasses through the Even Hub bridge and forwards glasses input.
+// Outside the Even app (a plain browser) there is no bridge, and the phone preview is the lens.
+
+import {
+  CreateStartUpPageContainer,
+  type EvenAppBridge,
+  MenuContainerProperty,
+  MenuItemProperty,
+  RebuildPageContainer,
+  StartUpPageCreateResult,
+  TextContainerProperty,
+  TextContainerUpgrade,
+  waitForEvenAppBridge,
+} from "@evenrealities/even_hub_sdk";
+import { type LensAction, MENU, toAction } from "./input";
+import type { LensView } from "./view";
+
+const BRIDGE_WAIT_MS = 2_500;
+const MAX_BODY_CHARS = 420;
+
+type Slot = { id: number; name: keyof LensView; y: number; height: number; capture: 0 | 1 };
+
+// 576×288 lens: a header line, the step, and a timer line.
+const SLOTS: Slot[] = [
+  { id: 1, name: "header", y: 0, height: 36, capture: 0 },
+  { id: 2, name: "body", y: 40, height: 188, capture: 1 },
+  { id: 3, name: "footer", y: 232, height: 56, capture: 0 },
+];
+
+export async function connectBridge(): Promise<EvenAppBridge | null> {
+  const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), BRIDGE_WAIT_MS));
+  try {
+    return await Promise.race([waitForEvenAppBridge(), timeout]);
+  } catch {
+    return null;
+  }
+}
+
+function clip(name: keyof LensView, text: string): string {
+  return name === "body" && text.length > MAX_BODY_CHARS ? `${text.slice(0, MAX_BODY_CHARS - 1)}…` : text;
+}
+
+export class Lens {
+  private shown: LensView | null = null;
+  private ready = false;
+
+  constructor(private readonly bridge: EvenAppBridge) {}
+
+  onAction(handler: (action: LensAction) => void): () => void {
+    return this.bridge.onEvenHubEvent((event) => {
+      const action = toAction(event);
+      if (action) handler(action);
+    });
+  }
+
+  async draw(view: LensView): Promise<void> {
+    if (!this.ready) {
+      const textObject = SLOTS.map(
+        (s) =>
+          new TextContainerProperty({
+            xPosition: 0,
+            yPosition: s.y,
+            width: 576,
+            height: s.height,
+            containerID: s.id,
+            containerName: s.name,
+            zOrderIndex: s.id,
+            content: clip(s.name, view[s.name]),
+            textColor: s.name === "body" ? 4 : 3,
+            isEventCapture: s.capture,
+          }),
+      );
+      const page = {
+        containerTotalNum: SLOTS.length,
+        textObject,
+        menuObject: new MenuContainerProperty({
+          menuItems: [
+            new MenuItemProperty({ itemName: "Start timers", itemID: MENU.startTimers }),
+            new MenuItemProperty({ itemName: "Undo last note", itemID: MENU.undoNote }),
+            new MenuItemProperty({ itemName: "End run", itemID: MENU.endRun }),
+          ],
+        }),
+      };
+      const created = await this.bridge.createStartUpPageContainer(new CreateStartUpPageContainer(page));
+      // After a page reload the startup page already exists, so rebuild it instead.
+      if (created !== StartUpPageCreateResult.success) {
+        await this.bridge.rebuildPageContainer(new RebuildPageContainer(page));
+      }
+      this.ready = true;
+      this.shown = view;
+      return;
+    }
+    for (const slot of SLOTS) {
+      const next = view[slot.name];
+      if (this.shown?.[slot.name] === next) continue;
+      await this.bridge.textContainerUpgrade(
+        new TextContainerUpgrade({
+          containerID: slot.id,
+          containerName: slot.name,
+          content: clip(slot.name, next),
+        }),
+      );
+    }
+    this.shown = view;
+  }
+}

@@ -1,0 +1,70 @@
+import { guardProtocol } from "@app/core/guard";
+import { addNote, endRun, next, startRun, startTimers, tick } from "@app/core/runner";
+import { OsEventTypeList, Sys_ItemEvent, Text_ItemEvent } from "@evenrealities/even_hub_sdk";
+import { describe, expect, it } from "vitest";
+import { toAction } from "./input";
+import { lensView } from "./view";
+
+describe("toAction", () => {
+  it("reads a tap with no event type as next", () => {
+    expect(toAction({ sysEvent: new Sys_ItemEvent({ eventSource: 1 }) })).toEqual({ type: "next" });
+  });
+
+  it("maps double tap, swipes and long press", () => {
+    const text = (eventType: OsEventTypeList) => ({ textEvent: new Text_ItemEvent({ eventType }) });
+    expect(toAction(text(OsEventTypeList.DOUBLE_CLICK_EVENT))).toEqual({ type: "back" });
+    expect(toAction(text(OsEventTypeList.SCROLL_BOTTOM_EVENT))).toEqual({ type: "timers" });
+    expect(toAction(text(OsEventTypeList.SCROLL_TOP_EVENT))).toEqual({ type: "source" });
+    expect(toAction(text(OsEventTypeList.LONG_PRESS_EVENT))).toEqual({ type: "talk_start" });
+    expect(toAction(text(OsEventTypeList.LONG_PRESS_RELEASE_EVENT))).toEqual({ type: "talk_end" });
+  });
+
+  it("ignores IMU reports and empty events", () => {
+    const imu = new Sys_ItemEvent({ eventType: OsEventTypeList.IMU_DATA_REPORT });
+    expect(toAction({ sysEvent: imu })).toBeNull();
+    expect(toAction({})).toBeNull();
+  });
+});
+
+const PROTOCOL = "Add 200 µL buffer. Incubate at 37 °C for 5 min.";
+const steps = guardProtocol(
+  [
+    { text: "Add 200 µL buffer", source: "Add 200 µL buffer." },
+    { text: "Incubate 37 °C, 5 min", source: "Incubate at 37 °C for 5 min." },
+  ],
+  PROTOCOL,
+);
+const T0 = 1_000_000;
+
+describe("lensView", () => {
+  it("shows the step number, the step and a timer hint", () => {
+    const run = next(startRun("r", "Miniprep", steps, T0), T0).run;
+    expect(lensView(run, T0)).toEqual({
+      header: "STEP 2/2  Miniprep",
+      body: "Incubate 37 °C, 5 min",
+      footer: "Swipe down to start 5 min",
+    });
+  });
+
+  it("counts a running timer down and marks it done", () => {
+    let run = startTimers(next(startRun("r", "Miniprep", steps, T0), T0).run, T0).run;
+    expect(lensView(run, T0 + 18_000).footer).toBe("5 min 4:42");
+    run = tick(run, T0 + 300_000, T0).run;
+    expect(lensView(run, T0 + 301_000).footer).toBe("5 min DONE");
+  });
+
+  it("shows a fresh note with its undo countdown", () => {
+    const run = addNote(startRun("r", "Miniprep", steps, T0), "used 210 µL", T0).run;
+    expect(lensView(run, T0 + 1_200).body).toBe(
+      "Add 200 µL buffer\n\nNoted: used 210 µL\nDouble-tap to undo (4s)",
+    );
+    expect(lensView(run, T0 + 6_000).body).toBe("Add 200 µL buffer");
+  });
+
+  it("shows the protocol source on request and a summary at the end", () => {
+    const run = startRun("r", "Miniprep", steps, T0);
+    expect(lensView(run, T0, "source").body).toBe("Protocol says:\nAdd 200 µL buffer.");
+    const ended = endRun(run, T0 + 65_000).run;
+    expect(lensView(ended, T0 + 65_000).body).toBe("Run complete in 1:05.\n0 notes recorded.");
+  });
+});
