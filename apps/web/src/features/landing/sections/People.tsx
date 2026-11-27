@@ -142,7 +142,20 @@ export function Labs() {
             </div>
             <div className="p-4 tab:p-6">
               <div className="relative overflow-hidden rounded-control">
-                <img loading="lazy" src={lab.image} alt="" className="aspect-[555/350] w-full object-cover" />
+                <a
+                  href={lab.credit.href}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="absolute top-2 right-2 z-10 bg-site-bg/70 px-2 py-1 font-mono text-site-tag text-site-ink-2 backdrop-blur-sm hover:text-site-ink"
+                >
+                  Photo: {lab.credit.author}, {lab.credit.license}, halftone
+                </a>
+                <img
+                  loading="lazy"
+                  src={lab.image}
+                  alt={lab.alt}
+                  className="aspect-[555/350] w-full object-cover"
+                />
                 <div className="absolute right-0 bottom-0 left-0 rounded-tr-control bg-site-active px-4 pt-4 pb-1 tab:right-auto tab:left-23 tab:w-auto">
                   <h3 className="text-site-h4 text-site-ink tab:text-site-h3">{lab.title}</h3>
                   <p className="mt-2 max-w-104 text-site-small text-site-ink-2">{lab.body}</p>

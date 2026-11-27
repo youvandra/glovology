@@ -208,6 +208,7 @@ export const evidence = {
   ],
 } as const;
 
+// Lab photos from Wikimedia Commons, turned into two-tone halftones for the page.
 export const labs = {
   eyebrow: "Where It Fits",
   title: "Built for Wet-Lab Benches",
@@ -217,30 +218,60 @@ export const labs = {
       title: "Molecular Biology",
       body: "Minipreps, PCR setup and digests, where one volume or MgCl2 concentration decides the result.",
       image: img("lab-molbio.png"),
+      alt: "Pipette tip boxes on a lab bench",
+      credit: {
+        author: "Gannu03",
+        license: "CC BY-SA 4.0",
+        href: "https://commons.wikimedia.org/wiki/File:Disposable_Pipette_Tips_in_Laboratory_Tip_Boxes.jpg",
+      },
     },
     {
       tab: "Cell Culture",
       title: "Cell Culture",
       body: "Media prep and passaging at the hood, timed steps done with gloves on.",
       image: img("lab-cell.png"),
+      alt: "A biosafety cabinet for cell culture",
+      credit: {
+        author: "Darja Lavogina",
+        license: "CC BY-SA 4.0",
+        href: "https://commons.wikimedia.org/wiki/File:Laminaar_TYKI_DL20221105.jpg",
+      },
     },
     {
       tab: "Chemistry",
       title: "Chemistry",
       body: "Dilutions, weighing and reaction times read from a protocol across the bench.",
       image: img("lab-chem.png"),
+      alt: "Test tubes and flasks on a chemistry bench",
+      credit: {
+        author: "Belikov Maxim",
+        license: "CC BY 4.0",
+        href: "https://commons.wikimedia.org/wiki/File:Equipment_and_glassware.jpg",
+      },
     },
     {
       tab: "Micro",
       title: "Microbiology",
       body: "Plating and incubation across many plates, each with its own time and temperature.",
       image: img("lab-micro.png"),
+      alt: "Gloved hands streaking an agar plate in a hood",
+      credit: {
+        author: "Ashley Thum, US Air Force",
+        license: "Public domain",
+        href: "https://commons.wikimedia.org/wiki/File:Medical_laboratory,_Where_science,_medicine_converge_140417-F-FM358-007.jpg",
+      },
     },
     {
       tab: "Clinical",
       title: "Clinical Lab",
       body: "Sample prep where hand-copied numbers go wrong nearly 4 times in 100.",
       image: img("lab-clinical.png"),
+      alt: "Blood sample tubes in a medical lab",
+      credit: {
+        author: "Frankincense Diala",
+        license: "CC0",
+        href: "https://commons.wikimedia.org/wiki/File:Laboratory_Test_Tubes;_from_a_medical_laboratory_in_Abuja,_Nigeria.jpg",
+      },
     },
   ],
 } as const;
