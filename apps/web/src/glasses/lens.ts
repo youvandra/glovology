@@ -4,8 +4,10 @@
 import {
   CreateStartUpPageContainer,
   type EvenAppBridge,
+  ImuReportPace,
   MenuContainerProperty,
   MenuItemProperty,
+  OsEventTypeList,
   RebuildPageContainer,
   StartUpPageCreateResult,
   TextContainerProperty,
@@ -13,6 +15,7 @@ import {
   waitForEvenAppBridge,
 } from "@evenrealities/even_hub_sdk";
 import { type LensAction, MENU, toAction } from "./input";
+import type { Vec } from "./tilt";
 import type { LensView } from "./view";
 
 const BRIDGE_WAIT_MS = 2_500;
@@ -38,12 +41,19 @@ async function connectBridge(): Promise<EvenAppBridge | null> {
   }
 }
 
-let shared: Promise<Lens | null> | null = null;
+let bridgeOnce: Promise<EvenAppBridge | null> | null = null;
+let lensOnce: Promise<Lens | null> | null = null;
+
+/** The Even host bridge, or null in a plain browser. Asked for once per page. */
+export function getBridge(): Promise<EvenAppBridge | null> {
+  bridgeOnce ??= connectBridge();
+  return bridgeOnce;
+}
 
 /** The one lens for this page: setup, review and the run all draw on the same startup page. */
 export function getLens(): Promise<Lens | null> {
-  shared ??= connectBridge().then((bridge) => (bridge ? new Lens(bridge) : null));
-  return shared;
+  lensOnce ??= getBridge().then((bridge) => (bridge ? new Lens(bridge) : null));
+  return lensOnce;
 }
 
 function clip(name: keyof LensView, text: string): string {
@@ -62,6 +72,22 @@ export class Lens {
       const action = toAction(event);
       if (action) handler(action);
     });
+  }
+
+  /** Turns on IMU reports and forwards each sample. Returns a function that turns them off. */
+  onImu(handler: (sample: Vec) => void): () => void {
+    const off = this.bridge.onEvenHubEvent((event) => {
+      const sys = event.sysEvent;
+      if (sys?.eventType !== OsEventTypeList.IMU_DATA_REPORT || !sys.imuData) return;
+      const { x, y, z } = sys.imuData;
+      if (x === undefined || y === undefined || z === undefined) return;
+      handler({ x, y, z });
+    });
+    this.bridge.imuControl(true, ImuReportPace.P500).catch(() => undefined);
+    return () => {
+      off();
+      this.bridge.imuControl(false).catch(() => undefined);
+    };
   }
 
   /** Draws in call order, so a slow bridge call never lets an older view land after a newer one. */

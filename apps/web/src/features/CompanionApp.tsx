@@ -1,18 +1,20 @@
 import { product } from "@app/config/constants";
 import type { GuardedStep } from "@app/core/guard";
+import type { Run } from "@app/core/runner";
 import { useEffect, useRef, useState } from "react";
 import { getLens } from "../glasses/lens";
 import { idleView } from "../glasses/view";
 import { api, type ParseResult } from "../lib/api";
 import { ReviewPage } from "./review/ReviewPage";
 import { RunPage } from "./run/RunPage";
+import { runStore } from "./run/store";
 import { SetupPage } from "./setup/SetupPage";
 import { SAMPLE_PROTOCOL, sampleRequest } from "./setup/sample";
 
 type Phase =
   | { name: "setup" }
   | { name: "review"; title: string; protocol: string; result: ParseResult }
-  | { name: "run"; title: string; steps: GuardedStep[] };
+  | { name: "run"; title: string; steps: GuardedStep[]; resume?: Run };
 
 // The page the Even app opens on the phone. Setup and review happen here at the desk; during the
 // run the glasses carry the work and this page mirrors them.
@@ -27,20 +29,31 @@ export function CompanionApp() {
     getLens().then((lens) => lens?.draw(idleView(phase.name, idleTitle)).catch(() => undefined));
   }, [phase.name, idleTitle]);
 
-  // `?sample` opens straight into the sample protocol; `?sample=run` also starts a clean run.
+  // An unfinished run comes back first. Otherwise `?sample` opens the sample protocol and
+  // `?sample=run` also starts a clean run.
   useEffect(() => {
-    const request = sampleRequest(window.location.search);
-    if (!request || sampleAsked.current) return;
+    if (sampleAsked.current) return;
     sampleAsked.current = true;
-    const { title, text } = SAMPLE_PROTOCOL;
-    api
-      .parse(text)
-      .then((result) => {
-        const clean = result.steps.every((s) => s.status === "ok");
-        if (request === "run" && clean) setPhase({ name: "run", title, steps: result.steps });
-        else setPhase({ name: "review", title, protocol: text, result });
-      })
-      .catch(() => undefined);
+    function openSample() {
+      const request = sampleRequest(window.location.search);
+      if (!request) return;
+      const { title, text } = SAMPLE_PROTOCOL;
+      api
+        .parse(text)
+        .then((result) => {
+          const clean = result.steps.every((s) => s.status === "ok");
+          if (request === "run" && clean) setPhase({ name: "run", title, steps: result.steps });
+          else setPhase({ name: "review", title, protocol: text, result });
+        })
+        .catch(() => undefined);
+    }
+    runStore.load().then((saved) => {
+      if (saved) {
+        setPhase({ name: "run", title: saved.protocolTitle, steps: [...saved.steps], resume: saved });
+        return;
+      }
+      openSample();
+    });
   }, []);
 
   return (
@@ -69,7 +82,12 @@ export function CompanionApp() {
         />
       )}
       {phase.name === "run" && (
-        <RunPage title={phase.title} steps={phase.steps} onDone={() => setPhase({ name: "setup" })} />
+        <RunPage
+          title={phase.title}
+          steps={phase.steps}
+          resume={phase.resume}
+          onDone={() => setPhase({ name: "setup" })}
+        />
       )}
     </main>
   );

@@ -82,3 +82,15 @@ describe("lensText", () => {
     expect(`${view.header}${view.body}`).not.toContain("µ");
   });
 });
+
+describe("hidden lens", () => {
+  it("clears the step and keeps running timers", () => {
+    const protocol = "Incubate for 5 min.";
+    const s = guardProtocol([{ text: "Incubate for 5 min", source: protocol }], protocol);
+    const run = startTimers(startRun("r", "Prep", s, 0), 0).run;
+    const view = lensView(run, 1_000, "hidden");
+    expect(view.header).toBe("");
+    expect(view.body).toBe("");
+    expect(view.footer).toContain("4:59");
+  });
+});

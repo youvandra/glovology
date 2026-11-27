@@ -37,7 +37,7 @@ export function idleView(phase: "setup" | "review", title?: string): LensView {
   };
 }
 
-export type LensMode = "step" | "source" | "listening";
+export type LensMode = "step" | "source" | "listening" | "hidden";
 
 export function lensView(run: Run, now: number, mode: LensMode = "step"): LensView {
   return forLens(rawLensView(run, now, mode));
@@ -57,6 +57,11 @@ function rawLensView(run: Run, now: number, mode: LensMode): LensView {
 
   const header = `STEP ${run.current + 1}/${total}  ${run.protocolTitle}`;
   if (!step) return { header, body: "", footer: "" };
+  // Head down at the bench: clear the view, keep only running timers.
+  if (mode === "hidden") {
+    const timers = activeTimers(run).map((t) => `${t.label} ${formatClock(t.endsAt - now)}`);
+    return { header: "", body: "", footer: timers.slice(0, 3).join("  ·  ") };
+  }
 
   const lastNote = run.notes.at(-1);
   const undoOpen = lastNote && now <= lastNote.undoUntil && lastNote.stepIndex === run.current;

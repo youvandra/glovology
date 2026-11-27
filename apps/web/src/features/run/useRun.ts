@@ -18,16 +18,21 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MENU } from "../../glasses/input";
 import { getLens, type Lens } from "../../glasses/lens";
+import { TiltDetector } from "../../glasses/tilt";
 import { type LensMode, lensView } from "../../glasses/view";
 import { api } from "../../lib/api";
+import { runStore } from "./store";
 
 const TICK_MS = 500;
 const SOURCE_VISIBLE_MS = 6_000;
 
 export type Outbox = { at: number; text: string; ok: boolean };
 
-export function useRun(title: string, steps: GuardedStep[]) {
-  const [run, setRun] = useState<Run>(() => startRun(crypto.randomUUID(), title, steps, Date.now()));
+/** Starts a new run from approved steps, or picks up `resume` where it was left. */
+export function useRun(title: string, steps: GuardedStep[], resume?: Run) {
+  const [run, setRun] = useState<Run>(
+    () => resume ?? startRun(crypto.randomUUID(), title, steps, Date.now()),
+  );
   const [now, setNow] = useState(() => Date.now());
   const [mode, setMode] = useState<LensMode>("step");
   const [onGlasses, setOnGlasses] = useState(false);
@@ -35,7 +40,9 @@ export function useRun(title: string, steps: GuardedStep[]) {
   const [logUrl, setLogUrl] = useState<string | null>(null);
   const [logError, setLogError] = useState<string | null>(null);
   const runRef = useRef(run);
-  const lastTick = useRef(run.startedAt);
+  const lastTick = useRef(Date.now());
+  const [headDown, setHeadDown] = useState(false);
+  const tiltRef = useRef(new TiltDetector());
   const lensRef = useRef<Lens | null>(null);
 
   const handleEffects = useCallback((effects: Effect[]) => {
@@ -105,6 +112,7 @@ export function useRun(title: string, steps: GuardedStep[]) {
   // Glasses.
   useEffect(() => {
     let off: (() => void) | undefined;
+    let offImu: (() => void) | undefined;
     let cancelled = false;
     getLens().then((lens) => {
       if (!lens || cancelled) return;
@@ -112,6 +120,12 @@ export function useRun(title: string, steps: GuardedStep[]) {
       setOnGlasses(true);
       off = lens.onAction((action) => {
         const a = actionsRef.current;
+        // A tap while the lens is hidden only brings it back, and re-learns head-up.
+        if (tiltRef.current.hidden && action.type !== "menu") {
+          tiltRef.current.reset();
+          setHeadDown(false);
+          return;
+        }
         if (action.type === "next") a.next();
         else if (action.type === "back") a.back();
         else if (action.type === "timers") a.startTimers();
@@ -122,14 +136,33 @@ export function useRun(title: string, steps: GuardedStep[]) {
           if (action.id === MENU.endRun) a.end();
         }
       });
+      const tilt = tiltRef.current;
+      offImu = lens.onImu((sample) => {
+        if (tilt.feed(sample)) setHeadDown(tilt.hidden);
+      });
     });
     return () => {
       cancelled = true;
       off?.();
+      offImu?.();
     };
   }, []);
 
-  const view = lensView(run, now, mode);
+  // Survive a reload: save whenever the run's content changes, forget it once the run ends.
+  const saved = useRef("");
+  useEffect(() => {
+    if (run.endedAt !== null) {
+      if (saved.current !== "ended") runStore.clear();
+      saved.current = "ended";
+      return;
+    }
+    const json = JSON.stringify(run);
+    if (json === saved.current) return;
+    saved.current = json;
+    runStore.save(run);
+  }, [run]);
+
+  const view = lensView(run, now, headDown ? "hidden" : mode);
   const viewRef = useRef(view);
   viewRef.current = view;
   // Redraw only when a line changes; the key is the three lines joined.
@@ -139,5 +172,5 @@ export function useRun(title: string, steps: GuardedStep[]) {
     lensRef.current?.draw(viewRef.current).catch(() => setOnGlasses(false));
   }, [viewKey, onGlasses]);
 
-  return { run, now, view, onGlasses, outbox, logUrl, logError, actions };
+  return { run, now, view, headDown, onGlasses, outbox, logUrl, logError, actions };
 }

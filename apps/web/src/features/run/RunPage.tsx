@@ -1,22 +1,34 @@
 import type { GuardedStep } from "@app/core/guard";
-import { activeTimers, formatClock } from "@app/core/runner";
+import { activeTimers, formatClock, type Run } from "@app/core/runner";
 import { useState } from "react";
 import { LensPreview } from "../../components/LensPreview";
 import { Button } from "../../components/ui/Button";
 import { useRun } from "./useRun";
 
-type Props = { title: string; steps: GuardedStep[]; onDone: () => void };
+type Props = { title: string; steps: GuardedStep[]; resume?: Run; onDone: () => void };
 
 // The phone during a run: a mirror of the lens, the same controls as the ring, and the record
 // as it is written. Gloved hands use the ring; this page is for whoever is beside the bench.
-export function RunPage({ title, steps, onDone }: Props) {
-  const { run, now, view, onGlasses, outbox, logUrl, logError, actions } = useRun(title, steps);
+export function RunPage({ title, steps, resume, onDone }: Props) {
+  const { run, now, view, headDown, onGlasses, outbox, logUrl, logError, actions } = useRun(
+    title,
+    steps,
+    resume,
+  );
   const [draft, setDraft] = useState("");
   const ended = run.endedAt !== null;
 
   return (
     <section className="space-y-5">
       <LensPreview view={view} live={onGlasses} />
+      {headDown && (
+        <p className="text-app-label text-ink-3">
+          Lens hidden while you look down. Tap the ring to bring it back.
+        </p>
+      )}
+      {resume && run.id === resume.id && (
+        <p className="text-app-label text-ink-3">Picked up where the run was left.</p>
+      )}
 
       {!ended && (
         <div className="grid grid-cols-2 gap-2">
