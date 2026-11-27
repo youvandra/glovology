@@ -45,28 +45,51 @@ export function useRun(title: string, steps: GuardedStep[], resume?: Run) {
   const tiltRef = useRef(new TiltDetector());
   const lensRef = useRef<Lens | null>(null);
 
-  const handleEffects = useCallback((effects: Effect[]) => {
-    for (const effect of effects) {
-      if (effect.type === "timer_warning" || effect.type === "timer_done") {
-        const r = runRef.current;
-        const step = r.steps[effect.timer.stepIndex];
-        const text =
-          effect.type === "timer_warning"
-            ? `⏱ ${effect.timer.label} timer ends in 1 min. ${r.protocolTitle}, step ${effect.timer.stepIndex + 1}: ${step?.text ?? ""}`
-            : `✅ ${effect.timer.label} timer is done. ${r.protocolTitle}, step ${effect.timer.stepIndex + 1}: ${step?.text ?? ""}`;
-        api
-          .alert(text)
-          .then(() => setOutbox((o) => [...o, { at: Date.now(), text, ok: true }]))
-          .catch(() => setOutbox((o) => [...o, { at: Date.now(), text, ok: false }]));
-      }
-      if (effect.type === "run_ended") {
-        api
-          .runLog(effect.run)
-          .then((r) => setLogUrl(r.url))
-          .catch((e: Error) => setLogError(e.message));
-      }
-    }
+  // The ended run stays stored until Notion has it; only then is it cleared.
+  const [saving, setSaving] = useState(false);
+  const logged = useRef(false);
+  const saveLog = useCallback((ended: Run) => {
+    setSaving(true);
+    setLogError(null);
+    api
+      .runLog(ended)
+      .then((r) => {
+        logged.current = true;
+        setLogUrl(r.url);
+        return runStore.clear();
+      })
+      .catch((e: Error) => setLogError(e.message))
+      .finally(() => setSaving(false));
   }, []);
+
+  // A run that ended before a reload has no saved log yet: try again once on open.
+  const retried = useRef(false);
+  useEffect(() => {
+    if (retried.current || !resume || resume.endedAt === null) return;
+    retried.current = true;
+    saveLog(resume);
+  }, [resume, saveLog]);
+
+  const handleEffects = useCallback(
+    (effects: Effect[]) => {
+      for (const effect of effects) {
+        if (effect.type === "timer_warning" || effect.type === "timer_done") {
+          const r = runRef.current;
+          const step = r.steps[effect.timer.stepIndex];
+          const text =
+            effect.type === "timer_warning"
+              ? `⏱ ${effect.timer.label} timer ends in 1 min. ${r.protocolTitle}, step ${effect.timer.stepIndex + 1}: ${step?.text ?? ""}`
+              : `✅ ${effect.timer.label} timer is done. ${r.protocolTitle}, step ${effect.timer.stepIndex + 1}: ${step?.text ?? ""}`;
+          api
+            .alert(text)
+            .then(() => setOutbox((o) => [...o, { at: Date.now(), text, ok: true }]))
+            .catch(() => setOutbox((o) => [...o, { at: Date.now(), text, ok: false }]));
+        }
+        if (effect.type === "run_ended") saveLog(effect.run);
+      }
+    },
+    [saveLog],
+  );
 
   const apply = useCallback(
     (fn: (r: Run, t: number) => Result) => {
@@ -148,14 +171,12 @@ export function useRun(title: string, steps: GuardedStep[], resume?: Run) {
     };
   }, []);
 
-  // Survive a reload: save whenever the run's content changes, forget it once the run ends.
+  // Survive a reload: save whenever the run's content changes. The ended run is saved too and
+  // cleared by saveLog once Notion has it, or by New Run.
   const saved = useRef("");
   useEffect(() => {
-    if (run.endedAt !== null) {
-      if (saved.current !== "ended") runStore.clear();
-      saved.current = "ended";
-      return;
-    }
+    // Timers keep ticking after the end; once the log is saved nothing is written back.
+    if (logged.current) return;
     const json = JSON.stringify(run);
     if (json === saved.current) return;
     saved.current = json;
@@ -172,5 +193,6 @@ export function useRun(title: string, steps: GuardedStep[], resume?: Run) {
     lensRef.current?.draw(viewRef.current).catch(() => setOnGlasses(false));
   }, [viewKey, onGlasses]);
 
-  return { run, now, view, headDown, onGlasses, outbox, logUrl, logError, actions };
+  const retrySave = () => saveLog(runRef.current);
+  return { run, now, view, headDown, onGlasses, outbox, logUrl, logError, saving, retrySave, actions };
 }

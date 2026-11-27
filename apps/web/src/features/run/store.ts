@@ -31,7 +31,10 @@ async function read(): Promise<string> {
   return fromHost || local();
 }
 
-/** A stored value is used only if it still looks like an unfinished run. */
+/**
+ * A stored value is used only if it still looks like a run. An ended run stays stored until its
+ * log is saved or the scientist starts a new run, so a failed save never loses the record.
+ */
 export function readRun(raw: string): Run | null {
   if (!raw) return null;
   try {
@@ -45,7 +48,7 @@ export function readRun(raw: string): Run | null {
       run.current >= 0 &&
       run.current < run.steps.length &&
       typeof run.startedAt === "number" &&
-      run.endedAt === null &&
+      (run.endedAt === null || typeof run.endedAt === "number") &&
       Array.isArray(run.visits) &&
       Array.isArray(run.timers) &&
       Array.isArray(run.notes);

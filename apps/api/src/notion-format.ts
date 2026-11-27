@@ -1,5 +1,6 @@
 // Pure conversions between Notion blocks and Glovology data. No network here, so it is tested.
 
+import { notesForVisit } from "@app/core/record";
 import { formatClock, type Run } from "@app/core/runner";
 
 type RichText = { plain_text?: string };
@@ -47,13 +48,7 @@ export function runLogBlocks(run: Run): NotionBlock[] {
   const header = ["#", "Step", "Started (UTC)", "Ended (UTC)", "Time", "Notes"];
   const rows = run.visits.map((visit) => {
     const step = run.steps[visit.stepIndex];
-    const notes = run.notes
-      .filter(
-        (n) =>
-          n.stepIndex === visit.stepIndex &&
-          n.at >= visit.enteredAt &&
-          (visit.leftAt === null || n.at <= visit.leftAt),
-      )
+    const notes = notesForVisit(run, visit)
       .map((n) => n.text)
       .join("; ");
     const spent = visit.leftAt === null ? "" : formatClock(visit.leftAt - visit.enteredAt);

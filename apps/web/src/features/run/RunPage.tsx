@@ -1,8 +1,10 @@
 import type { GuardedStep } from "@app/core/guard";
+import { notesForVisit, runRecordText } from "@app/core/record";
 import { activeTimers, formatClock, type Run } from "@app/core/runner";
 import { useState } from "react";
 import { LensPreview } from "../../components/LensPreview";
 import { Button } from "../../components/ui/Button";
+import { runStore } from "./store";
 import { useRun } from "./useRun";
 
 type Props = { title: string; steps: GuardedStep[]; resume?: Run; onDone: () => void };
@@ -10,12 +12,20 @@ type Props = { title: string; steps: GuardedStep[]; resume?: Run; onDone: () => 
 // The phone during a run: a mirror of the lens, the same controls as the ring, and the record
 // as it is written. Gloved hands use the ring; this page is for whoever is beside the bench.
 export function RunPage({ title, steps, resume, onDone }: Props) {
-  const { run, now, view, headDown, onGlasses, outbox, logUrl, logError, actions } = useRun(
-    title,
-    steps,
-    resume,
-  );
+  const { run, now, view, headDown, onGlasses, outbox, logUrl, logError, saving, retrySave, actions } =
+    useRun(title, steps, resume);
   const [draft, setDraft] = useState("");
+  const [copied, setCopied] = useState(false);
+  const copyRecord = () => {
+    navigator.clipboard
+      .writeText(runRecordText(run))
+      .then(() => setCopied(true))
+      .catch(() => setCopied(false));
+  };
+  const newRun = () => {
+    // The scientist chose to move on: the stored record goes, saved or copied or not.
+    runStore.clear().finally(onDone);
+  };
   const ended = run.endedAt !== null;
 
   return (
@@ -115,18 +125,11 @@ export function RunPage({ title, steps, resume, onDone }: Props) {
               {v.leftAt !== null && (
                 <span className="text-ink-3"> · {formatClock(v.leftAt - v.enteredAt)}</span>
               )}
-              {run.notes
-                .filter(
-                  (n) =>
-                    n.stepIndex === v.stepIndex &&
-                    n.at >= v.enteredAt &&
-                    (v.leftAt === null || n.at <= v.leftAt),
-                )
-                .map((n) => (
-                  <p key={n.id} className="ml-4 text-ink-2">
-                    Note: {n.text}
-                  </p>
-                ))}
+              {notesForVisit(run, v).map((n) => (
+                <p key={n.id} className="ml-4 text-ink-2">
+                  Note: {n.text}
+                </p>
+              ))}
             </li>
           ))}
         </ol>
@@ -144,9 +147,24 @@ export function RunPage({ title, steps, resume, onDone }: Props) {
               Open the run log in Notion
             </a>
           )}
-          {logError && <p className="text-app-body text-danger">Run log not saved: {logError}</p>}
-          {!logUrl && !logError && <p className="text-app-body text-ink-3">Saving the run log…</p>}
-          <Button variant="quiet" className="w-full" onClick={onDone}>
+          {saving && <p className="text-app-body text-ink-3">Saving the run log…</p>}
+          {logError && !saving && (
+            <>
+              <p className="text-app-body text-danger">Run log not saved: {logError}</p>
+              <p className="text-app-label text-ink-3">
+                The record stays on this phone until it is saved, or until New Run.
+              </p>
+            </>
+          )}
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="quiet" onClick={retrySave} disabled={saving || logUrl !== null}>
+              Retry Save
+            </Button>
+            <Button variant="quiet" onClick={copyRecord}>
+              {copied ? "Copied" : "Copy Record"}
+            </Button>
+          </div>
+          <Button variant="quiet" className="w-full" onClick={newRun}>
             New Run
           </Button>
         </div>

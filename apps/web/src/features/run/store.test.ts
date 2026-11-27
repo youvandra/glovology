@@ -18,9 +18,13 @@ describe("readRun", () => {
     expect(readRun(JSON.stringify(run))).toEqual(run);
   });
 
-  it("drops an ended run, a broken value and an out-of-range step", () => {
+  it("keeps an ended run so an unsaved log is never lost", () => {
+    const ended = endRun(startRun("r1", "Miniprep", steps, 1_000), 2_000).run;
+    expect(readRun(JSON.stringify(ended))).toEqual(ended);
+  });
+
+  it("drops a broken value and an out-of-range step", () => {
     const run = startRun("r1", "Miniprep", steps, 1_000);
-    expect(readRun(JSON.stringify(endRun(run, 2_000).run))).toBeNull();
     expect(readRun("")).toBeNull();
     expect(readRun("{not json")).toBeNull();
     expect(readRun(JSON.stringify({ ...run, current: 9 }))).toBeNull();
