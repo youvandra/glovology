@@ -14,7 +14,7 @@ export function LandingPage() {
       </header>
 
       <section className="band page">
-        <p className="text-eyebrow uppercase text-ink-3">For __AUDIENCE__</p>
+        <p className="text-eyebrow uppercase text-ink-3">For people at the bench</p>
         <h1 className="mt-4 max-w-3xl font-display text-h1">{product.tagline}</h1>
         <p className="mt-6 max-w-2xl text-lead text-ink-2">
           One sentence a stranger can repeat: who loses what, how often, and what this does about it.

@@ -39,6 +39,16 @@ npx evenhub-simulator "http://localhost:5191/?sample=run" --automation-port 9898
 Without a model key the protocol is split line by line, with the same guard. `?sample` opens
 the built-in sample protocol in review; `?sample=run` starts it straight away.
 
+## Package
+
+```bash
+npm run pack                                        # glovology.ehpk, guard on the phone
+VITE_API_URL=https://api.example.com npm run pack   # with Notion and Telegram through that server
+```
+
+The `.ehpk` for each version is attached to its GitHub release. A build with no server runs the
+same number guard on the phone and leaves Notion and Telegram off.
+
 ## Layout
 
 - `packages/core`: number guard, step parser, run state. Pure functions, unit-tested.
@@ -48,4 +58,4 @@ the built-in sample protocol in review; `?sample=run` starts it straight away.
 ## Checks
 
 `npm run verify` runs lint, typecheck, unit tests, design-token and duplication guards, and
-the build.
+the build. `npm run e2e` runs the sample protocol from review to a run, and a reload mid-run.
