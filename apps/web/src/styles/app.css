@@ -10,3 +10,82 @@ body {
 .figure {
   font-variant-numeric: tabular-nums;
 }
+
+/* Landing (Framer design). Manrope with the stylistic sets the design turns on. */
+.site {
+  background: var(--color-site-bg);
+  color: var(--color-site-ink);
+  font-family: var(--font-site);
+  font-weight: 500;
+  font-feature-settings: "blwf", "cv03", "cv04", "cv09", "cv11";
+  color-scheme: dark;
+}
+
+.site :focus-visible {
+  outline-color: var(--color-site-eyebrow);
+}
+
+/* Corner brackets drawn around a label, 8px arms. */
+.site-brackets {
+  position: relative;
+  --arm: 8px;
+  --stroke: 1px;
+  background:
+    linear-gradient(currentColor, currentColor) top left / var(--arm) var(--stroke),
+    linear-gradient(currentColor, currentColor) top left / var(--stroke) var(--arm),
+    linear-gradient(currentColor, currentColor) top right / var(--arm) var(--stroke),
+    linear-gradient(currentColor, currentColor) top right / var(--stroke) var(--arm),
+    linear-gradient(currentColor, currentColor) bottom left / var(--arm) var(--stroke),
+    linear-gradient(currentColor, currentColor) bottom left / var(--stroke) var(--arm),
+    linear-gradient(currentColor, currentColor) bottom right / var(--arm) var(--stroke),
+    linear-gradient(currentColor, currentColor) bottom right / var(--stroke) var(--arm);
+  background-repeat: no-repeat;
+}
+
+.site-glow {
+  filter: blur(1px);
+}
+
+/* Glass notification in the hero visual. */
+.site-glass {
+  box-shadow: 0 1px 24px 0 rgb(255 255 255 / 0.35);
+}
+
+.site-glow-box {
+  box-shadow:
+    inset 0 -21px 22px 0 rgb(255 255 255 / 0.63),
+    inset 0 21px 22px 0 rgb(255 255 255 / 0.63);
+}
+
+.site-icon-tile {
+  box-shadow: 0 4px 4px 0 rgb(0 0 0 / 0.25);
+}
+
+.site-card-shadow {
+  box-shadow:
+    0 0 0 6px rgb(255 255 255 / 0.18),
+    0 24px 48px rgb(0 20 60 / 0.35);
+}
+
+/* Process step progress: fills the tab track, then the next step opens. */
+@keyframes site-progress {
+  from {
+    width: 0.5rem;
+  }
+  to {
+    width: 100%;
+  }
+}
+
+.site-progress {
+  animation: site-progress linear forwards;
+}
+
+.site-progress-held {
+  animation-play-state: paused;
+}
+
+html[data-site] {
+  background: var(--color-site-bg);
+  color-scheme: dark;
+}

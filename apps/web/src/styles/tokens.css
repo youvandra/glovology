@@ -35,10 +35,38 @@
   --color-warn: #85520b; /* projector-corrected (AMW video) */
   --color-danger: #b52f25; /* projector-corrected (AMW video) */
 
+  /* Landing (taken from the Framer design "Atomis copy": dark lab-blue system). */
+  --color-site-bg: #04080b;
+  --color-site-panel: #0a131c;
+  --color-site-line: #35373a;
+  --color-site-ink: #e6f0fa;
+  --color-site-ink-2: #83888d;
+  --color-site-ink-faint: rgb(245 245 245 / 0.5);
+  --color-site-blue: #0060b6;
+  --color-site-blue-ink: rgb(175 199 230 / 0.8);
+  --color-site-eyebrow: #036fd1;
+  --color-site-eyebrow-fill: rgb(7 114 210 / 0.16);
+  --color-site-chip: rgb(255 255 255 / 0.08);
+  --color-site-button: rgb(255 255 255 / 0.12);
+  --color-site-stroke: rgb(255 255 255 / 0.16);
+  --color-site-active: #1a2f47;
+  --color-site-glass: rgb(255 255 255 / 0.25);
+  --color-site-glass-ink: #f7fafc;
+  --color-site-icon-fill: rgb(0 96 182 / 0.25);
+  --color-site-card: #e8f0fa;
+  --color-site-card-ink: #0b5cab;
+  --color-site-card-ink-2: #6b7f96;
+  --color-site-card-bar: #2b3a52;
+  --color-site-ok: #12a150;
+  --color-site-white: #ffffff;
+  --color-site-black: #000000;
+
   /* Type: one interface sans, one display face, one mono. */
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Instrument Serif", ui-serif, Georgia, serif; /* REBRAND or remove */
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --font-site: "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --font-wordmark: "Headland One", ui-serif, Georgia, serif;
 
   /* Scale measured off withnakama.com at 1440 (memory: landing-section-scale). */
   --text-eyebrow: 0.75rem;
@@ -54,6 +82,37 @@
   --text-h1--line-height: 1.1;
   --text-h1--letter-spacing: -0.035em;
   --text-figure: 4rem; /* the one hero number a screen exists to show */
+
+  /* Landing type scale (Framer text styles). */
+  --text-site-h1: 2.75rem;
+  --text-site-h1--line-height: 1.2;
+  --text-site-h2: 2.25rem;
+  --text-site-h2--line-height: 1.2;
+  --text-site-h3: 2rem;
+  --text-site-h3--line-height: 1.2;
+  --text-site-h4: 1.5rem;
+  --text-site-h4--line-height: 1.25;
+  --text-site-body: 1rem;
+  --text-site-body--line-height: 1.4;
+  --text-site-small: 0.875rem;
+  --text-site-small--line-height: 1.4;
+  --text-site-tag: 0.75rem;
+  --text-site-tag--line-height: 1.33;
+  --text-site-tag-l: 0.875rem;
+  --text-site-tag-l--line-height: 1.2;
+  --text-site-figure: 4rem;
+  --text-site-figure--line-height: 1;
+  --text-site-figure--letter-spacing: -0.03em;
+  --text-site-mobile-h1: 2rem;
+  --text-site-mobile-h1--line-height: 1.2;
+  --text-site-mobile-h2: 1.75rem;
+  --text-site-mobile-h2--line-height: 1.2;
+
+  /* Landing breakpoints: Framer tablet starts at 810px; the desktop layout from 1100px. */
+  --breakpoint-tab: 50.625rem;
+  --breakpoint-desk: 68.75rem;
+  --container-site: 73.75rem; /* 1180px content column */
+  --container-site-text: 40.25rem; /* 644px hero text column */
 
   /* App scale (measured on app.morpho.org): dense UI is smaller than marketing. */
   --text-app-label: 0.6875rem; /* 11px */
