@@ -4,6 +4,8 @@
   "type": "module",
   "exports": {
     "./errors": "./src/errors.ts",
-    "./format": "./src/format.ts"
+    "./format": "./src/format.ts",
+    "./guard": "./src/guard.ts",
+    "./quantities": "./src/quantities.ts"
   }
 }

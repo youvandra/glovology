@@ -1,0 +1,120 @@
+import { describe, expect, it } from "vitest";
+import { canStart, guardProtocol, guardStep } from "./guard";
+import { durationSeconds, extractNumbers, extractQuantities } from "./quantities";
+
+const PROTOCOL = `1. Add 200 µL of lysis buffer to the pellet and vortex for 15 s.
+2. Incubate at 37 °C for 5 min.
+3. Centrifuge at 12,000 x g for 10 min at 4°C.
+4. Wash the pellet with 500 ul 70% ethanol and repeat 2 times.
+5. Incubate overnight at 4 °C, or 2–3 h at room temperature.`;
+
+const line = (n: number) => PROTOCOL.split("\n")[n - 1] ?? "";
+
+describe("extractQuantities", () => {
+  it("reads units in their common spellings", () => {
+    const q = extractQuantities("Add 200 µL, then 500 ul, then 1.5 mL and 2 microliters");
+    expect(q.map((x) => `${x.value} ${x.unit}`)).toEqual(["200 µL", "500 µL", "1.5 mL", "2 µL"]);
+  });
+
+  it("reads temperature, force, speed and duration", () => {
+    const q = extractQuantities("Spin at 500 x g, 3000 rpm for 10 min at 4°C, then 15 s");
+    expect(q.map((x) => `${x.value} ${x.unit}`)).toEqual(["500 ×g", "3000 rpm", "10 min", "4 °C", "15 s"]);
+  });
+
+  it("keeps ranges and decimal commas", () => {
+    const q = extractQuantities("Incubate 2–3 h, then add 0,5 mL");
+    expect(q.map((x) => `${x.value} ${x.unit}`)).toEqual(["2-3 h", "0.5 mL"]);
+  });
+
+  it("reads a thousands separator as part of the number", () => {
+    const q = extractQuantities("Centrifuge at 12,000 x g, then 0,5 mL");
+    expect(q.map((x) => `${x.value} ${x.unit}`)).toEqual(["12000 ×g", "0.5 mL"]);
+  });
+
+  it("does not read a unit out of an ordinary word", () => {
+    expect(extractQuantities("Use 5 mice and 3 samples per Mineral plate")).toEqual([]);
+  });
+
+  it("finds bare numbers", () => {
+    expect(extractNumbers("repeat 2 times in tube 3")).toEqual(["2", "3"]);
+  });
+
+  it("turns durations into timer seconds, using the low end of a range", () => {
+    const [a, b] = extractQuantities("5 min then 2-3 h");
+    expect(a && durationSeconds(a)).toBe(300);
+    expect(b && durationSeconds(b)).toBe(7200);
+  });
+});
+
+describe("guardStep", () => {
+  it("passes a step whose numbers all come from its source", () => {
+    const step = guardStep({ text: "Incubate 37 °C, 5 min", source: line(2) }, PROTOCOL, 1);
+    expect(step.status).toBe("ok");
+    expect(step.timers).toEqual([{ label: "5 min", seconds: 300 }]);
+  });
+
+  it("blocks a number the protocol never gave", () => {
+    const step = guardStep({ text: "Incubate 37 °C, 7 min", source: line(2) }, PROTOCOL, 1);
+    expect(step.status).toBe("blocked");
+    expect(step.issues.map((i) => i.code)).toContain("number_not_in_source");
+    expect(step.timers).toEqual([]);
+  });
+
+  it("blocks a unit swap and says what the protocol has", () => {
+    const step = guardStep({ text: "Add 200 mL lysis buffer, vortex 15 s", source: line(1) }, PROTOCOL, 0);
+    expect(step.status).toBe("blocked");
+    expect(step.issues[0]?.message).toBe("Step says 200 mL, protocol says 200 µL.");
+  });
+
+  it("blocks a source quote that is not in the protocol", () => {
+    const step = guardStep({ text: "Incubate 5 min", source: "Incubate for 5 min." }, PROTOCOL, 1);
+    expect(step.issues.map((i) => i.code)).toContain("source_not_found");
+  });
+
+  it("blocks a bare number that is not in the source", () => {
+    const step = guardStep(
+      { text: "Wash with 500 µL 70% ethanol, repeat 3 times", source: line(4) },
+      PROTOCOL,
+      3,
+    );
+    expect(step.issues.map((i) => i.code)).toEqual(["bare_number_not_in_source"]);
+  });
+
+  it("flags a quantity the step dropped, without blocking it", () => {
+    const step = guardStep({ text: "Centrifuge 12,000 x g, 10 min", source: line(3) }, PROTOCOL, 2);
+    expect(step.status).toBe("flagged");
+    expect(step.issues.map((i) => i.raw)).toEqual(["4°C"]);
+  });
+
+  it("flags values outside the usual bench range", () => {
+    const protocol = "Incubate at 150 °C for 10 days.";
+    const step = guardStep({ text: "Incubate 150 °C, 10 days", source: protocol }, protocol, 0);
+    expect(step.status).toBe("flagged");
+    expect(step.issues.map((i) => i.code)).toEqual(["out_of_range", "out_of_range"]);
+  });
+
+  it("matches the source across line breaks and spacing", () => {
+    const protocol = "Incubate at\n37 °C   for 5 min.";
+    const step = guardStep(
+      { text: "Incubate 37 °C, 5 min", source: "Incubate at 37 °C for 5 min." },
+      protocol,
+      0,
+    );
+    expect(step.status).toBe("ok");
+  });
+});
+
+describe("canStart", () => {
+  it("refuses to start while any step is blocked", () => {
+    const steps = guardProtocol(
+      [
+        { text: "Incubate 37 °C, 5 min", source: line(2) },
+        { text: "Incubate 37 °C, 7 min", source: line(2) },
+      ],
+      PROTOCOL,
+    );
+    expect(canStart(steps)).toBe(false);
+    expect(canStart(steps.slice(0, 1))).toBe(true);
+    expect(canStart([])).toBe(false);
+  });
+});
