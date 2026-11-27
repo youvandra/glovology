@@ -83,7 +83,7 @@ export const runSchema = z
       r.visits.every((v) => v.stepIndex < r.steps.length) &&
       r.notes.every((n) => n.stepIndex < r.steps.length) &&
       r.marks.every((m) => m.stepIndex < r.steps.length),
-    "A visit or note points at a step the run does not have.",
+    "A visit, note or mark points at a step the run does not have.",
   );
 
 /** The parts of a run the log writer reads. */
