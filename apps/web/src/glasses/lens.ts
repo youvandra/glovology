@@ -28,6 +28,8 @@ const SLOTS: Slot[] = [
 ];
 
 export async function connectBridge(): Promise<EvenAppBridge | null> {
+  // The SDK hands out a bridge object even in a plain browser; only the Even host injects this.
+  if (!("flutter_inappwebview" in window)) return null;
   const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), BRIDGE_WAIT_MS));
   try {
     return await Promise.race([waitForEvenAppBridge(), timeout]);
