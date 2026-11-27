@@ -1,0 +1,12 @@
+node_modules
+dist
+.env
+.env.local
+playwright-report
+test-results
+*.tsbuildinfo
+.DS_Store
+# Working files that stay on disk only
+CLAUDE.md
+.claude/
+video/

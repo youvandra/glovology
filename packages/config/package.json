@@ -1,0 +1,9 @@
+{
+  "name": "@app/config",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./constants": "./src/constants.ts",
+    "./deployments": "./src/deployments.ts"
+  }
+}
