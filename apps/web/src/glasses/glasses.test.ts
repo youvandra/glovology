@@ -3,7 +3,7 @@ import { addNote, endRun, next, startRun, startTimers, tick } from "@app/core/ru
 import { OsEventTypeList, Sys_ItemEvent, Text_ItemEvent } from "@evenrealities/even_hub_sdk";
 import { describe, expect, it } from "vitest";
 import { toAction } from "./input";
-import { lensView } from "./view";
+import { lensText, lensView } from "./view";
 
 describe("toAction", () => {
   it("reads a tap with no event type as next", () => {
@@ -56,15 +56,29 @@ describe("lensView", () => {
   it("shows a fresh note with its undo countdown", () => {
     const run = addNote(startRun("r", "Miniprep", steps, T0), "used 210 µL", T0).run;
     expect(lensView(run, T0 + 1_200).body).toBe(
-      "Add 200 µL buffer\n\nNoted: used 210 µL\nDouble-tap to undo (4s)",
+      "Add 200 μL buffer\n\nNoted: used 210 μL\nDouble-tap to undo (4s)",
     );
-    expect(lensView(run, T0 + 6_000).body).toBe("Add 200 µL buffer");
+    expect(lensView(run, T0 + 6_000).body).toBe("Add 200 μL buffer");
   });
 
   it("shows the protocol source on request and a summary at the end", () => {
     const run = startRun("r", "Miniprep", steps, T0);
-    expect(lensView(run, T0, "source").body).toBe("Protocol says:\nAdd 200 µL buffer.");
+    expect(lensView(run, T0, "source").body).toBe("Protocol says:\nAdd 200 μL buffer.");
     const ended = endRun(run, T0 + 65_000).run;
     expect(lensView(ended, T0 + 65_000).body).toBe("Run complete in 1:05.\n0 notes recorded.");
+  });
+});
+
+describe("lensText", () => {
+  it("swaps the micro sign the G2 font lacks for Greek mu", () => {
+    expect(lensText("Add 250 µL buffer")).toBe("Add 250 μL buffer");
+    expect(lensText("Add 250 μL buffer")).toBe("Add 250 μL buffer");
+  });
+
+  it("is applied to every line of the run view", () => {
+    const protocol = "Add 250 µL buffer.";
+    const run = startRun("r", "µ prep", guardProtocol([{ text: protocol, source: protocol }], protocol), 0);
+    const view = lensView(run, 0);
+    expect(`${view.header}${view.body}`).not.toContain("µ");
   });
 });

@@ -5,12 +5,45 @@ import { activeTimers, formatClock, type Run } from "@app/core/runner";
 
 export type LensView = { header: string; body: string; footer: string };
 
+/**
+ * The G2 font has no glyph for U+00B5 (micro sign), so "250 µL" would show as "250  L" and read as
+ * litres. It does have U+03BC (Greek mu), which looks the same. Checked on evenhub-simulator 0.9.5.
+ * The guard runs on the protocol text before this; only what is drawn changes.
+ */
+export function lensText(text: string): string {
+  return text.replaceAll("\u00B5", "\u03BC");
+}
+
+function forLens(view: LensView): LensView {
+  return { header: lensText(view.header), body: lensText(view.body), footer: lensText(view.footer) };
+}
+
 /** How long a finished timer stays on the lens. */
 const DONE_VISIBLE_MS = 30_000;
+
+/** What the lens shows while the protocol is still being set up on the phone. */
+export function idleView(phase: "setup" | "review", title?: string): LensView {
+  if (phase === "review") {
+    return forLens({
+      header: `REVIEW  ${title ?? "Protocol"}`,
+      body: "Check the steps on your phone.\nThe run starts here once you approve.",
+      footer: "Every number is checked against the protocol",
+    });
+  }
+  return {
+    header: "GLOVOLOGY",
+    body: "Load a protocol on your phone.\nSteps, timers and notes appear here, hands-free.",
+    footer: "Waiting for a protocol",
+  };
+}
 
 export type LensMode = "step" | "source" | "listening";
 
 export function lensView(run: Run, now: number, mode: LensMode = "step"): LensView {
+  return forLens(rawLensView(run, now, mode));
+}
+
+function rawLensView(run: Run, now: number, mode: LensMode): LensView {
   const total = run.steps.length;
   const step = run.steps[run.current];
 

@@ -27,7 +27,7 @@ const SLOTS: Slot[] = [
   { id: 3, name: "footer", y: 232, height: 56, capture: 0 },
 ];
 
-export async function connectBridge(): Promise<EvenAppBridge | null> {
+async function connectBridge(): Promise<EvenAppBridge | null> {
   // The SDK hands out a bridge object even in a plain browser; only the Even host injects this.
   if (!("flutter_inappwebview" in window)) return null;
   const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), BRIDGE_WAIT_MS));
@@ -38,6 +38,14 @@ export async function connectBridge(): Promise<EvenAppBridge | null> {
   }
 }
 
+let shared: Promise<Lens | null> | null = null;
+
+/** The one lens for this page: setup, review and the run all draw on the same startup page. */
+export function getLens(): Promise<Lens | null> {
+  shared ??= connectBridge().then((bridge) => (bridge ? new Lens(bridge) : null));
+  return shared;
+}
+
 function clip(name: keyof LensView, text: string): string {
   return name === "body" && text.length > MAX_BODY_CHARS ? `${text.slice(0, MAX_BODY_CHARS - 1)}…` : text;
 }
@@ -45,6 +53,7 @@ function clip(name: keyof LensView, text: string): string {
 export class Lens {
   private shown: LensView | null = null;
   private ready = false;
+  private queue: Promise<void> = Promise.resolve();
 
   constructor(private readonly bridge: EvenAppBridge) {}
 
@@ -55,7 +64,13 @@ export class Lens {
     });
   }
 
-  async draw(view: LensView): Promise<void> {
+  /** Draws in call order, so a slow bridge call never lets an older view land after a newer one. */
+  draw(view: LensView): Promise<void> {
+    this.queue = this.queue.catch(() => undefined).then(() => this.drawNow(view));
+    return this.queue;
+  }
+
+  private async drawNow(view: LensView): Promise<void> {
     if (!this.ready) {
       const textObject = SLOTS.map(
         (s) =>

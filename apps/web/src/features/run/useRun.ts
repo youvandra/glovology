@@ -17,7 +17,7 @@ import {
 } from "@app/core/runner";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MENU } from "../../glasses/input";
-import { connectBridge, Lens } from "../../glasses/lens";
+import { getLens, type Lens } from "../../glasses/lens";
 import { type LensMode, lensView } from "../../glasses/view";
 import { api } from "../../lib/api";
 
@@ -106,9 +106,8 @@ export function useRun(title: string, steps: GuardedStep[]) {
   useEffect(() => {
     let off: (() => void) | undefined;
     let cancelled = false;
-    connectBridge().then((bridge) => {
-      if (!bridge || cancelled) return;
-      const lens = new Lens(bridge);
+    getLens().then((lens) => {
+      if (!lens || cancelled) return;
       lensRef.current = lens;
       setOnGlasses(true);
       off = lens.onAction((action) => {

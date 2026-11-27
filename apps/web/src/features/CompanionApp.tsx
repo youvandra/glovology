@@ -1,10 +1,13 @@
 import { product } from "@app/config/constants";
 import type { GuardedStep } from "@app/core/guard";
-import { useState } from "react";
-import type { ParseResult } from "../lib/api";
+import { useEffect, useRef, useState } from "react";
+import { getLens } from "../glasses/lens";
+import { idleView } from "../glasses/view";
+import { api, type ParseResult } from "../lib/api";
 import { ReviewPage } from "./review/ReviewPage";
 import { RunPage } from "./run/RunPage";
 import { SetupPage } from "./setup/SetupPage";
+import { SAMPLE_PROTOCOL, sampleRequest } from "./setup/sample";
 
 type Phase =
   | { name: "setup" }
@@ -15,6 +18,30 @@ type Phase =
 // run the glasses carry the work and this page mirrors them.
 export function CompanionApp() {
   const [phase, setPhase] = useState<Phase>({ name: "setup" });
+  const sampleAsked = useRef(false);
+
+  // Before the run the lens says what is happening on the phone; during the run useRun owns it.
+  const idleTitle = phase.name === "review" ? phase.title : undefined;
+  useEffect(() => {
+    if (phase.name === "run") return;
+    getLens().then((lens) => lens?.draw(idleView(phase.name, idleTitle)).catch(() => undefined));
+  }, [phase.name, idleTitle]);
+
+  // `?sample` opens straight into the sample protocol; `?sample=run` also starts a clean run.
+  useEffect(() => {
+    const request = sampleRequest(window.location.search);
+    if (!request || sampleAsked.current) return;
+    sampleAsked.current = true;
+    const { title, text } = SAMPLE_PROTOCOL;
+    api
+      .parse(text)
+      .then((result) => {
+        const clean = result.steps.every((s) => s.status === "ok");
+        if (request === "run" && clean) setPhase({ name: "run", title, steps: result.steps });
+        else setPhase({ name: "review", title, protocol: text, result });
+      })
+      .catch(() => undefined);
+  }, []);
 
   return (
     <main className="mx-auto min-h-dvh w-full max-w-xl px-4 pb-10">

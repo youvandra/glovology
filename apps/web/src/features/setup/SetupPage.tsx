@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Button } from "../../components/ui/Button";
 import { api, type ParseResult } from "../../lib/api";
+import { SAMPLE_PROTOCOL } from "./sample";
 
 type Props = {
   onParsed: (title: string, protocol: string, result: ParseResult) => void;
@@ -68,9 +69,22 @@ export function SetupPage({ onParsed }: Props) {
       </div>
 
       <div className="space-y-2">
-        <label htmlFor="title" className="text-app-label font-medium uppercase tracking-wider text-ink-3">
-          Title
-        </label>
+        <div className="flex items-baseline justify-between">
+          <label htmlFor="title" className="text-app-label font-medium uppercase tracking-wider text-ink-3">
+            Title
+          </label>
+          <button
+            type="button"
+            onClick={() => {
+              setTitle(SAMPLE_PROTOCOL.title);
+              setText(SAMPLE_PROTOCOL.text);
+              setError(null);
+            }}
+            className="text-app-label font-medium text-accent hover:underline"
+          >
+            Load Sample Protocol
+          </button>
+        </div>
         <input
           id="title"
           value={title}
