@@ -6,11 +6,30 @@ before the run starts, so the number in front of the bench is the number the pro
 
 ![Step on the lens](docs/screenshots/lens-step.png)
 
+## The problem
+
+A graduate student made the sodium hydroxide lysis solution for a plasmid prep at 10 times the
+protocol amount and got no DNA ([The Scientist](https://www.the-scientist.com/a-miscalculated-step-71962)).
+Another used 25 mM MgCl2 where the PCR protocol said 50 mM and lost several days finding the cause
+([The Scientist](https://www.the-scientist.com/the-christmas-mix-up-71448)).
+
+Lab safety rules keep the protocol away from gloved hands. Warwick, UCL and Harvard all require
+gloves off before anyone touches a phone, so the sheet sits across the bench and each number reaches
+the pipette through memory. Copying a number by hand goes wrong about 3 times in 100 in clinical
+settings ([JAMIA](https://academic.oup.com/jamia/article/26/3/269/5287977), 6,930 entries). Written
+protocols also leave gaps: none of 193 published cancer-biology experiments had enough detail to repeat
+([Errington et al. 2021](https://elifesciences.org/articles/67995)).
+
+Hands-free lab tools exist. LabTwin and LabVoice take spoken notes, Benchly reads protocol steps aloud,
+and LabOS from Stanford watches the bench through a headset camera with a large vision model. Glovology
+adds the check they skip. Every number on the lens is matched against the protocol sentence it came
+from before the run starts, on everyday glasses with no camera.
+
 ## How it works
 
 1. **At the desk.** Paste a protocol or import a Notion page on the phone. A model splits it
    into short steps; the number guard compares every quantity in every step with its source
-   sentence and blocks any step carrying a number the protocol does not contain.
+   sentence and blocks any step with a number missing from that sentence.
 2. **Review.** Blocked steps are edited and re-checked on the spot, flagged steps need a tick.
    Nothing reaches the lens until every step passes.
 3. **At the bench.** Ring or temple taps move through steps, swipes start timers and show the
