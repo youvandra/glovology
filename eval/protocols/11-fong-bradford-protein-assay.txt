@@ -1,0 +1,9 @@
+Preparation of protein solution from cell suspension
+1. Turn on heating block to 100°C. Remove a 10ml sample from the well-mixed cell suspension, and centrifuge it at 8,000g for 15 minutes. Discard supernatant.
+2. Wash pellets with 0.9% m/v NaCl, spin again, and resuspend in 2ml 0.2 M NaOH..
+3. Incubate for 10min in the heating block at 100°C.
+4. After cooling, centrifuge at 8,000g for 15 min. Collect supernatant for Bradford assay.
+Protein Assay (Bradford)
+1. In 96 well plate, carefully pipette 100μL protein assay dye 1x (BioRad) in each well.
+2. Add 20μL sample, mix well by pipette.
+3. Incubate at room temperature ~5 min. Read A595.

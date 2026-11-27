@@ -1,0 +1,24 @@
+Picking colonies
+1. Prepare one sterile 0.6mL tube with 20µL ddH2O for each colony you intend to pick.
+2. Prepare LB-agar plate with appropriate antibiotic to use as index plate.
+3. Pick single colony using a pipetman with sterile tip. The pipettor should be set to 3µL
+4. Inoculate tip with colony into tube. Pipet up and down to ensure cells are transferred to tube. Pipet 3µL of cells suspended in water onto index plate.
+ - Alternatively, you can use a multi-channel pipettor to make an index plate once you are done picking colonies.
+5. Repeat for as many colonies as you intend to pick.
+ - For routine assemblies, I pick 4-8 colonies per construct.
+Reaction mixture
+1X Reaction
+- 9 µL PCR supermix
+- 0.25 µL 40µM VF2
+- 0.25 µL 40µM VR
+- 0.5 µL colony template
+PCR conditions
+1. 95°C for 15 mins
+2. 94°C for 30 secs
+3. 56°C for 30 secs
+4. 68°C for 1 min per kb of expected product
+ - I typically round up for this step. i.e. For a 3.6kb construct, I used a 4 min elongation time. It seems to help to be a bit generous with the elongation time.
+5. Repeat 2-4 39 times.
+6. 68°C for 20 mins
+7. 4°C forever
+Run a gel to determine amplification product length.

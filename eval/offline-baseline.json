@@ -1,0 +1,242 @@
+{
+  "totals": {
+    "steps": 403,
+    "quantities": 510,
+    "timers": 144,
+    "blocked": 0,
+    "flagged": 0
+  },
+  "byKind": [
+    {
+      "kind": "changed_value",
+      "cases": 269,
+      "misses": 0
+    },
+    {
+      "kind": "swapped_unit",
+      "cases": 269,
+      "misses": 0
+    },
+    {
+      "kind": "invented_number",
+      "cases": 269,
+      "misses": 0
+    },
+    {
+      "kind": "dropped_quantity",
+      "cases": 269,
+      "misses": 0
+    },
+    {
+      "kind": "same_value_rewritten",
+      "cases": 269,
+      "misses": 0
+    }
+  ],
+  "wrongReached": 0,
+  "harmfulCases": 807,
+  "rows": [
+    {
+      "file": "01-miniprep-qiagen-kit.txt",
+      "chars": 4034,
+      "steps": 10,
+      "quantities": 25,
+      "timers": 13,
+      "ok": 10,
+      "flagged": 0,
+      "blocked": 0
+    },
+    {
+      "file": "02-miniprep-get-buffer.txt",
+      "chars": 1822,
+      "steps": 18,
+      "quantities": 26,
+      "timers": 10,
+      "ok": 18,
+      "flagged": 0,
+      "blocked": 0
+    },
+    {
+      "file": "03-agarose-gel-electrophoresis.txt",
+      "chars": 2663,
+      "steps": 14,
+      "quantities": 10,
+      "timers": 4,
+      "ok": 14,
+      "flagged": 0,
+      "blocked": 0
+    },
+    {
+      "file": "04-transforming-chemically-competent-cells.txt",
+      "chars": 1570,
+      "steps": 18,
+      "quantities": 17,
+      "timers": 8,
+      "ok": 18,
+      "flagged": 0,
+      "blocked": 0
+    },
+    {
+      "file": "05-preparing-chemically-competent-cells.txt",
+      "chars": 2738,
+      "steps": 23,
+      "quantities": 26,
+      "timers": 2,
+      "ok": 23,
+      "flagged": 0,
+      "blocked": 0
+    },
+    {
+      "file": "06-dna-ligation.txt",
+      "chars": 1486,
+      "steps": 14,
+      "quantities": 14,
+      "timers": 3,
+      "ok": 14,
+      "flagged": 0,
+      "blocked": 0
+    },
+    {
+      "file": "07-knight-restriction-digest.txt",
+      "chars": 1213,
+      "steps": 10,
+      "quantities": 9,
+      "timers": 3,
+      "ok": 10,
+      "flagged": 0,
+      "blocked": 0
+    },
+    {
+      "file": "08-protein-blot-western.txt",
+      "chars": 12056,
+      "steps": 69,
+      "quantities": 98,
+      "timers": 28,
+      "ok": 69,
+      "flagged": 0,
+      "blocked": 0
+    },
+    {
+      "file": "09-ethanol-precipitation-of-nucleic-acids.txt",
+      "chars": 3397,
+      "steps": 31,
+      "quantities": 35,
+      "timers": 12,
+      "ok": 31,
+      "flagged": 0,
+      "blocked": 0
+    },
+    {
+      "file": "10-phenol-chloroform-extraction.txt",
+      "chars": 1305,
+      "steps": 9,
+      "quantities": 4,
+      "timers": 1,
+      "ok": 9,
+      "flagged": 0,
+      "blocked": 0
+    },
+    {
+      "file": "11-fong-bradford-protein-assay.txt",
+      "chars": 643,
+      "steps": 7,
+      "quantities": 15,
+      "timers": 4,
+      "ok": 7,
+      "flagged": 0,
+      "blocked": 0
+    },
+    {
+      "file": "12-knight-colony-pcr.txt",
+      "chars": 1161,
+      "steps": 19,
+      "quantities": 22,
+      "timers": 6,
+      "ok": 19,
+      "flagged": 0,
+      "blocked": 0
+    },
+    {
+      "file": "13-mcclean-glycerol-stocks-yeast.txt",
+      "chars": 1789,
+      "steps": 12,
+      "quantities": 11,
+      "timers": 0,
+      "ok": 12,
+      "flagged": 0,
+      "blocked": 0
+    },
+    {
+      "file": "14-endy-pouring-lb-plates-from-prepped-media.txt",
+      "chars": 2195,
+      "steps": 25,
+      "quantities": 15,
+      "timers": 3,
+      "ok": 25,
+      "flagged": 0,
+      "blocked": 0
+    },
+    {
+      "file": "15-pcr.txt",
+      "chars": 1316,
+      "steps": 12,
+      "quantities": 3,
+      "timers": 0,
+      "ok": 12,
+      "flagged": 0,
+      "blocked": 0
+    },
+    {
+      "file": "16-rna-extraction-using-trizol-tri.txt",
+      "chars": 3261,
+      "steps": 32,
+      "quantities": 39,
+      "timers": 16,
+      "ok": 32,
+      "flagged": 0,
+      "blocked": 0
+    },
+    {
+      "file": "17-electrocompetent-cells.txt",
+      "chars": 4448,
+      "steps": 13,
+      "quantities": 40,
+      "timers": 7,
+      "ok": 13,
+      "flagged": 0,
+      "blocked": 0
+    },
+    {
+      "file": "18-knight-annealing-and-primer-extension-with-taq-polymerase.txt",
+      "chars": 703,
+      "steps": 16,
+      "quantities": 16,
+      "timers": 5,
+      "ok": 16,
+      "flagged": 0,
+      "blocked": 0
+    },
+    {
+      "file": "19-mcclean-yeast-transformation.txt",
+      "chars": 5769,
+      "steps": 40,
+      "quantities": 74,
+      "timers": 12,
+      "ok": 40,
+      "flagged": 0,
+      "blocked": 0
+    },
+    {
+      "file": "20-jacobs-protocol-protein-gel-staining-using-coomassie-blue-protein-stain.txt",
+      "chars": 793,
+      "steps": 11,
+      "quantities": 11,
+      "timers": 7,
+      "ok": 11,
+      "flagged": 0,
+      "blocked": 0
+    }
+  ],
+  "baseBlocked": [],
+  "misses": []
+}
