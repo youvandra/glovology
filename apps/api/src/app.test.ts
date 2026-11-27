@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createApp } from "./app";
 import { Limits } from "./limits";
 import { LlmUnavailable } from "./llm";
-import { blocksToText, notionId, runLogBlocks } from "./notion-format";
+import { blocksToText, NOTION_BATCH, notionId, runLogPlan } from "./notion-format";
 
 const PROTOCOL = "1. Add 200 µL buffer.\n2. Incubate at 37 °C for 5 min.";
 
@@ -26,6 +26,14 @@ const post = (app: ReturnType<typeof createApp>, path: string, body: unknown) =>
     body: JSON.stringify(body),
     headers: { "content-type": "application/json" },
   });
+
+const ALERT = {
+  kind: "done",
+  runTitle: "Miniprep",
+  stepNumber: 2,
+  stepText: "Incubate 37 °C, 5 min",
+  timerLabel: "5 min",
+};
 
 describe("POST /api/parse", () => {
   it("guards model steps and blocks an invented number", async () => {
@@ -82,7 +90,7 @@ describe("notion format", () => {
       notes: [{ id: "n1", stepIndex: 1, text: "ran 7 min", at: t0 + 90_000, undoUntil: t0 + 95_000 }],
     };
     run = endRun(run, t0 + 420_000).run;
-    const table = runLogBlocks(run)[1] as unknown as {
+    const table = runLogPlan(run).page[1] as unknown as {
       table: { children: { table_row: { cells: { text: { content: string } }[][] } }[] };
     };
     const rows = table.table.children.map((r) => r.table_row.cells.map((c) => c[0]?.text.content));
@@ -123,10 +131,10 @@ describe("limits", () => {
       { complete: vi.fn(), readProtocol: vi.fn(), writeRunLog: vi.fn(), sendAlert: vi.fn(async () => {}) },
       small(),
     );
-    expect((await post(app, "/api/alert", { text: "hi" })).status).toBe(200);
-    expect((await post(app, "/api/alert", { text: "hi" })).status).toBe(503);
-    expect((await post(app, "/api/alert", { text: "hi" })).status).toBe(503);
-    expect((await post(app, "/api/alert", { text: "hi" })).status).toBe(429);
+    expect((await post(app, "/api/alert", ALERT)).status).toBe(200);
+    expect((await post(app, "/api/alert", ALERT)).status).toBe(503);
+    expect((await post(app, "/api/alert", ALERT)).status).toBe(503);
+    expect((await post(app, "/api/alert", ALERT)).status).toBe(429);
   });
 
   it("allows any origin and resets caps on a new UTC day", async () => {
@@ -136,5 +144,67 @@ describe("limits", () => {
     expect(limits.takeDaily("alert", Date.UTC(2026, 10, 27, 23))).toBe(true);
     expect(limits.takeDaily("alert", Date.UTC(2026, 10, 27, 23, 30))).toBe(false);
     expect(limits.takeDaily("alert", Date.UTC(2026, 10, 28, 0, 1))).toBe(true);
+  });
+});
+
+describe("POST /api/alert", () => {
+  const sent = () => {
+    const sendAlert = vi.fn(async () => {});
+    const app = createApp({ complete: vi.fn(), readProtocol: vi.fn(), writeRunLog: vi.fn(), sendAlert });
+    return { app, sendAlert };
+  };
+
+  it("sends the structured alert and nothing else", async () => {
+    const { app, sendAlert } = sent();
+    const res = await post(app, "/api/alert", { ...ALERT, extra: "ignored" });
+    expect(res.status).toBe(200);
+    expect(sendAlert).toHaveBeenCalledWith(ALERT);
+  });
+
+  it("refuses free text, links and a label that is not a duration", async () => {
+    const { app, sendAlert } = sent();
+    const cases = [
+      { text: "free text" },
+      { ...ALERT, stepText: "Visit https://example.org now" },
+      { ...ALERT, runTitle: "Join t.me/somegroup" },
+      { ...ALERT, stepText: "ping @someone_here" },
+      { ...ALERT, timerLabel: "buy now" },
+      { ...ALERT, timerLabel: "5 min and 200 µL" },
+      { ...ALERT, stepNumber: 0 },
+    ];
+    for (const body of cases) expect((await post(app, "/api/alert", body)).status).toBe(400);
+    expect(sendAlert).not.toHaveBeenCalled();
+  });
+});
+
+describe("POST /api/notion/run-log", () => {
+  const steps = guardProtocol([{ text: "Add 200 µL buffer", source: "Add 200 µL buffer." }], PROTOCOL);
+
+  it("passes a valid run and refuses a malformed or oversized one", async () => {
+    const writeRunLog = vi.fn(async () => ({ url: "https://notion.so/x" }));
+    const app = createApp({ complete: vi.fn(), readProtocol: vi.fn(), writeRunLog, sendAlert: vi.fn() });
+    const run = endRun(startRun("r1", "Miniprep", steps, 1_000), 61_000).run;
+    expect((await post(app, "/api/notion/run-log", run)).status).toBe(200);
+    expect((await post(app, "/api/notion/run-log", { ...run, steps: [] })).status).toBe(400);
+    expect((await post(app, "/api/notion/run-log", { ...run, protocolTitle: "x".repeat(500) })).status).toBe(
+      400,
+    );
+    const stray = { ...run, notes: [{ id: "n", stepIndex: 9, text: "x", at: 1, undoUntil: 2 }] };
+    expect((await post(app, "/api/notion/run-log", stray)).status).toBe(400);
+    expect(writeRunLog).toHaveBeenCalledTimes(1);
+  });
+
+  it("splits a long log into batches Notion accepts", () => {
+    let run = startRun("r1", "Long", steps, 0);
+    run = {
+      ...run,
+      visits: Array.from({ length: 250 }, (_, i) => ({ stepIndex: 0, enteredAt: i, leftAt: i + 1 })),
+    };
+    const plan = runLogPlan(run);
+    const table = plan.page[1] as unknown as { table: { children: unknown[] } };
+    expect(table.table.children).toHaveLength(NOTION_BATCH);
+    expect(plan.moreRows.map((b) => b.length)).toEqual([100, 51]);
+    expect(plan.tail.flat()).toHaveLength(2);
+    expect([...plan.moreRows, ...plan.tail].every((b) => b.length <= NOTION_BATCH)).toBe(true);
   });
 });

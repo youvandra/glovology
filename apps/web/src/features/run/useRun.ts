@@ -1,6 +1,7 @@
 // Drives one run: the clock, glasses input, the lens, Telegram alerts and the Notion log.
 // The run itself lives in @app/core/runner; this hook only wires it to the outside world.
 
+import { alertText, type TimerAlert } from "@app/core/alert";
 import type { GuardedStep } from "@app/core/guard";
 import {
   addNote,
@@ -75,13 +76,16 @@ export function useRun(title: string, steps: GuardedStep[], resume?: Run) {
       for (const effect of effects) {
         if (effect.type === "timer_warning" || effect.type === "timer_done") {
           const r = runRef.current;
-          const step = r.steps[effect.timer.stepIndex];
-          const text =
-            effect.type === "timer_warning"
-              ? `⏱ ${effect.timer.label} timer ends in 1 min. ${r.protocolTitle}, step ${effect.timer.stepIndex + 1}: ${step?.text ?? ""}`
-              : `✅ ${effect.timer.label} timer is done. ${r.protocolTitle}, step ${effect.timer.stepIndex + 1}: ${step?.text ?? ""}`;
+          const alert: TimerAlert = {
+            kind: effect.type === "timer_warning" ? "warning" : "done",
+            runTitle: r.protocolTitle,
+            stepNumber: effect.timer.stepIndex + 1,
+            stepText: r.steps[effect.timer.stepIndex]?.text ?? "",
+            timerLabel: effect.timer.label,
+          };
+          const text = alertText(alert);
           api
-            .alert(text)
+            .alert(alert)
             .then(() => setOutbox((o) => [...o, { at: Date.now(), text, ok: true }]))
             .catch(() => setOutbox((o) => [...o, { at: Date.now(), text, ok: false }]));
         }

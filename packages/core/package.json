@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./alert": "./src/alert.ts",
     "./errors": "./src/errors.ts",
     "./format": "./src/format.ts",
     "./guard": "./src/guard.ts",

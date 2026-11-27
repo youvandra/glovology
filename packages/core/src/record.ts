@@ -3,8 +3,13 @@
 
 import { formatClock, type Note, type Run, type StepVisit } from "./runner";
 
+/** What a record is written from: the run's timeline and its approved step texts. */
+export type RunRecord = Pick<Run, "protocolTitle" | "startedAt" | "endedAt" | "visits" | "notes"> & {
+  steps: readonly { text: string; source: string }[];
+};
+
 /** Notes spoken while this visit was open, in the order they were taken. */
-export function notesForVisit(run: Run, visit: StepVisit): Note[] {
+export function notesForVisit(run: Pick<Run, "notes">, visit: StepVisit): Note[] {
   return run.notes.filter(
     (n) =>
       n.stepIndex === visit.stepIndex &&
@@ -18,7 +23,7 @@ function utc(ms: number): string {
 }
 
 /** The full record as plain text, ready to paste into a notebook or a message. */
-export function runRecordText(run: Run): string {
+export function runRecordText(run: RunRecord): string {
   const total = run.endedAt === null ? "in progress" : formatClock(run.endedAt - run.startedAt);
   const lines = [
     run.protocolTitle,

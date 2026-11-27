@@ -17,6 +17,8 @@ export const env = {
   },
   notion: {
     token: read("NOTION_TOKEN"),
+    /** Protocols are read only from this page and the pages under it. */
+    protocolRootId: read("NOTION_PROTOCOL_ROOT"),
     /** Page under which each run log is created. */
     logParentId: read("NOTION_LOG_PARENT_ID"),
   },

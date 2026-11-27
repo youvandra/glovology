@@ -1,5 +1,6 @@
 // Calls to apps/api. Every failure comes back as one plain sentence from the server.
 
+import type { TimerAlert } from "@app/core/alert";
 import { canStart, type GuardedStep, guardProtocol } from "@app/core/guard";
 import { splitProtocol } from "@app/core/parse";
 import type { Run } from "@app/core/runner";
@@ -52,5 +53,5 @@ export const api = {
     }),
   notionProtocol: (url: string) => post<{ title: string; text: string }>("/api/notion/protocol", { url }),
   runLog: (run: Run) => post<{ url: string }>("/api/notion/run-log", run),
-  alert: (text: string) => post<{ ok: true }>("/api/alert", { text }),
+  alert: (alert: TimerAlert) => post<{ ok: true }>("/api/alert", alert),
 };

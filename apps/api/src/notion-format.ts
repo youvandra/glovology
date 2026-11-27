@@ -1,7 +1,10 @@
 // Pure conversions between Notion blocks and Glovology data. No network here, so it is tested.
 
-import { notesForVisit } from "@app/core/record";
-import { formatClock, type Run } from "@app/core/runner";
+import { notesForVisit, type RunRecord } from "@app/core/record";
+import { formatClock } from "@app/core/runner";
+
+/** Notion takes at most 100 children per request, for a page and for a table alike. */
+export const NOTION_BATCH = 100;
 
 type RichText = { plain_text?: string };
 export type NotionBlock = {
@@ -43,8 +46,23 @@ function time(ms: number | null): string {
   return new Date(ms).toISOString().slice(11, 19);
 }
 
+export type RunLogPlan = {
+  /** Sent with the page: the summary and a table holding the header and the first rows. */
+  page: NotionBlock[];
+  /** Rows past the first batch, appended to the table in batches. */
+  moreRows: NotionBlock[][];
+  /** The approved protocol under the table, appended to the page in batches. */
+  tail: NotionBlock[][];
+};
+
+export function chunks<T>(items: readonly T[], size = NOTION_BATCH): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+  return out;
+}
+
 /** One table row per step visit, deviations attached to the step they were spoken at. */
-export function runLogBlocks(run: Run): NotionBlock[] {
+export function runLogPlan(run: RunRecord): RunLogPlan {
   const header = ["#", "Step", "Started (UTC)", "Ended (UTC)", "Time", "Notes"];
   const rows = run.visits.map((visit) => {
     const step = run.steps[visit.stepIndex];
@@ -65,35 +83,42 @@ export function runLogBlocks(run: Run): NotionBlock[] {
     type: "table_row",
     table_row: { cells: cells.map((c) => text(c)) },
   });
+  const allRows = [tableRow(header), ...rows.map(tableRow)];
   const started = new Date(run.startedAt).toISOString().replace("T", " ").slice(0, 16);
   const total = run.endedAt === null ? "in progress" : formatClock(run.endedAt - run.startedAt);
-  return [
-    {
-      type: "paragraph",
-      paragraph: {
-        rich_text: text(
-          `Run started ${started} UTC. Total time ${total}. ${run.notes.length} deviation notes.`,
-        ),
-      },
-    },
-    {
-      type: "table",
-      table: {
-        table_width: header.length,
-        has_column_header: true,
-        has_row_header: false,
-        children: [tableRow(header), ...rows.map(tableRow)],
-      },
-    },
+  const protocol: NotionBlock[] = [
     { type: "heading_3", heading_3: { rich_text: text("Approved protocol") } },
     ...run.steps.map((s) => ({
       type: "numbered_list_item",
       numbered_list_item: { rich_text: text(`${s.text}  (source: ${s.source})`) },
     })),
   ];
+  return {
+    page: [
+      {
+        type: "paragraph",
+        paragraph: {
+          rich_text: text(
+            `Run started ${started} UTC. Total time ${total}. ${run.notes.length} deviation notes.`,
+          ),
+        },
+      },
+      {
+        type: "table",
+        table: {
+          table_width: header.length,
+          has_column_header: true,
+          has_row_header: false,
+          children: allRows.slice(0, NOTION_BATCH),
+        },
+      },
+    ],
+    moreRows: chunks(allRows.slice(NOTION_BATCH)),
+    tail: chunks(protocol),
+  };
 }
 
-export function runLogTitle(run: Run): string {
+export function runLogTitle(run: Pick<RunRecord, "protocolTitle" | "startedAt">): string {
   const day = new Date(run.startedAt).toISOString().slice(0, 16).replace("T", " ");
   return `${run.protocolTitle} - run ${day}`;
 }

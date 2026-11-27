@@ -8,13 +8,13 @@ import {
   readDraftSteps,
   splitProtocol,
 } from "@app/core/parse";
-import type { Run } from "@app/core/runner";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
 import { Limits, type Route } from "./limits";
 import { complete, LlmUnavailable } from "./llm";
 import { NotionUnavailable, readProtocol, writeRunLog } from "./notion";
+import { firstIssue, runSchema, timerAlertSchema } from "./schemas";
 import { sendAlert, TelegramUnavailable } from "./telegram";
 
 const MAX_PROTOCOL_CHARS = 30_000;
@@ -102,17 +102,18 @@ export function createApp(deps: Deps = defaults, limits = new Limits(), now = ()
   });
 
   app.post("/api/notion/run-log", async (c) => {
-    const run = await c.req.json<Run>();
+    const parsed = runSchema.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: firstIssue(parsed.error) }, 400);
+    const run = parsed.data;
     daily("run_log", "Run logs are paused until tomorrow; the record stays on the phone.");
     return c.json(await deps.writeRunLog(run));
   });
 
   app.post("/api/alert", async (c) => {
-    const body = await c.req.json<{ text?: string }>();
-    const text = (body.text ?? "").trim().slice(0, 500);
-    if (text === "") return c.json({ error: "Nothing to send." }, 400);
+    const parsed = timerAlertSchema.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: firstIssue(parsed.error) }, 400);
     daily("alert", "Telegram alerts are paused until tomorrow.");
-    await deps.sendAlert(text);
+    await deps.sendAlert(parsed.data);
     return c.json({ ok: true });
   });
 

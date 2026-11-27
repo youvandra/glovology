@@ -1,0 +1,79 @@
+// Shapes the public routes accept. Anything outside them is refused before it reaches Notion or
+// Telegram, with caps sized well above a real bench run.
+
+import { hasLink, isTimerLabel } from "@app/core/alert";
+import { z } from "zod";
+
+const MAX_STEPS = 200;
+const MAX_VISITS = 2_000;
+const MAX_NOTES = 500;
+const MAX_TEXT = 2_000;
+
+const time = z.number().int().nonnegative();
+const line = (max: number) => z.string().max(max);
+const noLink = (max: number) =>
+  z
+    .string()
+    .trim()
+    .min(1)
+    .max(max)
+    .refine((s) => !hasLink(s), "Links and mentions are not allowed in an alert.");
+
+export const timerAlertSchema = z.object({
+  kind: z.enum(["warning", "done"]),
+  runTitle: noLink(120),
+  stepNumber: z.number().int().min(1).max(MAX_STEPS),
+  stepText: noLink(300),
+  timerLabel: z
+    .string()
+    .trim()
+    .max(40)
+    .refine(isTimerLabel, "The timer label must be a single duration such as 10 min."),
+});
+
+const stepSchema = z.object({
+  text: line(MAX_TEXT),
+  source: line(MAX_TEXT * 4),
+});
+
+export const runSchema = z
+  .object({
+    id: line(100),
+    protocolTitle: line(200),
+    steps: z.array(stepSchema).min(1).max(MAX_STEPS),
+    current: z.number().int().nonnegative(),
+    startedAt: time,
+    endedAt: time.nullable(),
+    visits: z
+      .array(
+        z.object({ stepIndex: z.number().int().nonnegative(), enteredAt: time, leftAt: time.nullable() }),
+      )
+      .max(MAX_VISITS),
+    notes: z
+      .array(
+        z.object({
+          id: line(100),
+          stepIndex: z.number().int().nonnegative(),
+          text: line(MAX_TEXT),
+          at: time,
+          undoUntil: time,
+        }),
+      )
+      .max(MAX_NOTES),
+  })
+  .refine(
+    (r) =>
+      r.visits.every((v) => v.stepIndex < r.steps.length) &&
+      r.notes.every((n) => n.stepIndex < r.steps.length),
+    "A visit or note points at a step the run does not have.",
+  );
+
+/** The parts of a run the log writer reads. */
+export type RunLogInput = z.infer<typeof runSchema>;
+
+/** First issue as one sentence, for the 400 answer. */
+export function firstIssue(error: z.ZodError): string {
+  const issue = error.issues[0];
+  if (!issue) return "That request is not valid.";
+  return issue.code === "custom" ? issue.message : `Field ${issue.path.join(".") || "body"} is not valid.`;
+}
