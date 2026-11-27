@@ -96,7 +96,7 @@ export function LandingPage() {
           </p>
           <p>
             Lab rules keep phones away from gloved hands, so the protocol stays across the bench and each
-            number travels to the pipette by memory. Copying a number by hand goes wrong about 3 times in 100
+            number travels to the pipette by memory. Copying a number by hand goes wrong nearly 4 times in 100
             in clinical settings (<Source href={sources.jamia}>JAMIA</Source>, 6,930 entries). Written
             protocols leave gaps too: none of 193 published cancer-biology experiments had enough detail to
             repeat (<Source href={sources.errington}>Errington et al. 2021</Source>).

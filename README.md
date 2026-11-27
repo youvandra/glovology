@@ -15,7 +15,7 @@ Another used 25 mM MgCl2 where the PCR protocol said 50 mM and lost several days
 
 Lab safety rules keep the protocol away from gloved hands. Warwick, UCL and Harvard all require
 gloves off before anyone touches a phone, so the sheet sits across the bench and each number reaches
-the pipette through memory. Copying a number by hand goes wrong about 3 times in 100 in clinical
+the pipette through memory. Copying a number by hand goes wrong nearly 4 times in 100 in clinical
 settings ([JAMIA](https://academic.oup.com/jamia/article/26/3/269/5287977), 6,930 entries). Written
 protocols also leave gaps: none of 193 published cancer-biology experiments had enough detail to repeat
 ([Errington et al. 2021](https://elifesciences.org/articles/67995)).
