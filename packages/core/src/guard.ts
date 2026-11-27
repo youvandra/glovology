@@ -135,8 +135,23 @@ export function guardStep(draft: DraftStep, protocol: string, index: number): Gu
   const shown = extractQuantities(text);
   const inSource = extractQuantities(source);
 
+  // Quantities pair one to one: "5 mM" shown twice needs "5 mM" twice in the source, so a value
+  // moved onto another reagent in the same sentence is caught.
+  const unpaired = [...inSource];
   for (const q of shown) {
-    if (inSource.some((s) => sameQuantity(s, q))) continue;
+    const pair = unpaired.findIndex((s) => sameQuantity(s, q));
+    if (pair >= 0) {
+      unpaired.splice(pair, 1);
+      continue;
+    }
+    if (inSource.some((s) => sameQuantity(s, q))) {
+      issues.push({
+        code: "number_not_in_source",
+        message: `${q.raw} appears more often than in the protocol.`,
+        raw: q.raw,
+      });
+      continue;
+    }
     const sameNumber = inSource.find((s) => numberKey(s.value) === numberKey(q.value) && s.kind === q.kind);
     issues.push(
       sameNumber
@@ -151,25 +166,25 @@ export function guardStep(draft: DraftStep, protocol: string, index: number): Gu
 
   // Numbers outside quantities ("repeat 3 times", "tube 2") must also be in the source.
   const bare = bareNumbers(text, shown);
-  const sourceNumbers = new Set(extractNumbers(source).map(numberKey));
+  // Both sides are read the same way: all numbers, plus those left once quantities are taken out
+  // ("6x12 cm" yields 12 only after "6x" is removed).
+  const sourceNumbers = new Set([...extractNumbers(source), ...bareNumbers(source, inSource)].map(numberKey));
   for (const n of bare) {
     if (!sourceNumbers.has(numberKey(n))) {
       issues.push({ code: "bare_number_not_in_source", message: `${n} is not in the protocol.`, raw: n });
     }
   }
 
-  for (const s of inSource) {
-    if (!shown.some((q) => sameQuantity(q, s))) {
-      issues.push({
-        code: "dropped_quantity",
-        message: `Protocol gives ${s.raw}; the step leaves it out.`,
-        raw: s.raw,
-      });
-    }
+  for (const s of unpaired) {
+    issues.push({
+      code: "dropped_quantity",
+      message: `Protocol gives ${s.raw}; the step leaves it out.`,
+      raw: s.raw,
+    });
   }
 
   // A count the source gives ("invert 6 times") and the step leaves out is flagged like a quantity.
-  const stepNumbers = new Set(extractNumbers(text).map(numberKey));
+  const stepNumbers = new Set([...extractNumbers(text), ...bare].map(numberKey));
   for (const n of new Set(bareNumbers(withoutListNumbers(source), inSource))) {
     if (!stepNumbers.has(numberKey(n))) {
       issues.push({

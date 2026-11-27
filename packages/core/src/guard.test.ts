@@ -66,6 +66,19 @@ describe("guardStep", () => {
     expect(step.issues[0]?.message).toBe("Step says 200 mL, protocol says 200 µL.");
   });
 
+  it("blocks a value moved onto another reagent in the same sentence", () => {
+    const source = "Block in 5% milk, 50 mM NaF, 5 mM Na3VO4 for 2 h.";
+    const step = guardStep({ text: "Block in 5 mM milk, 50 mM NaF, 5 mM Na3VO4 for 2 h", source }, source, 0);
+    expect(step.status).toBe("blocked");
+    expect(step.issues[0]?.message).toBe("5 mM appears more often than in the protocol.");
+    expect(step.issues.map((i) => i.code)).toContain("dropped_quantity");
+  });
+
+  it("reads a number next to a factor the same way on both sides", () => {
+    const source = "Treats ~30 lanes or 2-3 (6x12 cm) membranes.";
+    expect(guardStep({ text: source, source }, source, 0).status).toBe("ok");
+  });
+
   it("blocks a source quote that is not in the protocol", () => {
     const step = guardStep({ text: "Incubate 5 min", source: "Incubate for 5 min." }, PROTOCOL, 1);
     expect(step.issues.map((i) => i.code)).toContain("source_not_found");
