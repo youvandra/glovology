@@ -3,6 +3,7 @@
 // phone page and the tests drive the same logic with their own clock.
 
 import type { GuardedStep } from "./guard";
+import { clampSamples, mixLines, type StepScale } from "./scale";
 
 export const UNDO_WINDOW_MS = 5_000;
 /** Telegram warns this long before a timer ends. */
@@ -29,16 +30,28 @@ export type Note = {
 
 export type StepVisit = { stepIndex: number; enteredAt: number; leftAt: number | null };
 
+/**
+ * One item checked off at a step, in the order it was done: a tube (or well, or sample) at an
+ * "each" step, a reagent added at a "mix" step. 1-based.
+ */
+export type Mark = { stepIndex: number; item: number; at: number };
+
+/** An approved step, with how it repeats across samples as marked in review. */
+export type RunStep = GuardedStep & { scale?: StepScale };
+
 export type Run = {
   id: string;
   protocolTitle: string;
-  steps: readonly GuardedStep[];
+  steps: readonly RunStep[];
+  /** Samples this run is for; 1 means the protocol runs as written. */
+  samples: number;
   current: number;
   startedAt: number;
   endedAt: number | null;
   visits: StepVisit[];
   timers: Timer[];
   notes: Note[];
+  marks: Mark[];
 };
 
 export type Effect =
@@ -53,7 +66,13 @@ const same = (run: Run): Result => ({ run, effects: [] });
 
 export class RunError extends Error {}
 
-export function startRun(id: string, protocolTitle: string, steps: readonly GuardedStep[], now: number): Run {
+export function startRun(
+  id: string,
+  protocolTitle: string,
+  steps: readonly RunStep[],
+  now: number,
+  samples = 1,
+): Run {
   if (steps.length === 0) throw new RunError("A run needs at least one step.");
   if (steps.some((s) => s.status === "blocked")) {
     throw new RunError("A blocked step must be fixed before the run starts.");
@@ -62,13 +81,39 @@ export function startRun(id: string, protocolTitle: string, steps: readonly Guar
     id,
     protocolTitle,
     steps,
+    samples: clampSamples(samples),
     current: 0,
     startedAt: now,
     endedAt: null,
     visits: [{ stepIndex: 0, enteredAt: now, leftAt: null }],
     timers: [],
     notes: [],
+    marks: [],
   };
+}
+
+/** How a step repeats in this run. With one sample every step runs once. */
+export function stepScale(run: Pick<Run, "steps" | "samples">, index: number): StepScale {
+  if (run.samples < 2) return "once";
+  return run.steps[index]?.scale ?? "once";
+}
+
+/** Items checked off so far at a step. */
+export function marksDone(run: Pick<Run, "marks">, index: number): number {
+  return run.marks.filter((m) => m.stepIndex === index).length;
+}
+
+/** Items a step is checked off by: each tube, or each reagent of the mix; 0 for a plain step. */
+export function itemsAt(run: Pick<Run, "steps" | "samples">, index: number): number {
+  const scale = stepScale(run, index);
+  if (scale === "each") return run.samples;
+  const step = run.steps[index];
+  return scale === "mix" && step ? mixLines(step, "mix", run.samples).length : 0;
+}
+
+/** Items still to do at a step; the step cannot be passed until this is 0. */
+export function itemsLeft(run: Run, index = run.current): number {
+  return Math.max(0, itemsAt(run, index) - marksDone(run, index));
 }
 
 function moveTo(run: Run, target: number, now: number): Run {
@@ -78,12 +123,30 @@ function moveTo(run: Run, target: number, now: number): Run {
   return { ...run, current: target, visits };
 }
 
+/**
+ * At an "each" or "mix" step a tap checks off the next tube or reagent, so none can be skipped or
+ * done twice; once every item is done the next tap moves on.
+ */
 export function next(run: Run, now: number): Result {
+  if (run.endedAt !== null) return same(run);
+  if (itemsLeft(run) > 0) {
+    const item = marksDone(run, run.current) + 1;
+    return same({ ...run, marks: [...run.marks, { stepIndex: run.current, item, at: now }] });
+  }
   if (run.current >= run.steps.length - 1) return same(run);
   return same(moveTo(run, run.current + 1, now));
 }
 
+/** The newest mark at this step, if it was made within the undo window. */
+function undoableMark(run: Run, now: number): Mark | null {
+  const last = run.marks.at(-1);
+  return last && last.stepIndex === run.current && now <= last.at + UNDO_WINDOW_MS ? last : null;
+}
+
+/** Unchecks an item checked by mistake a moment ago; otherwise goes back a step. */
 export function back(run: Run, now: number): Result {
+  if (run.endedAt !== null) return same(run);
+  if (undoableMark(run, now)) return same({ ...run, marks: run.marks.slice(0, -1) });
   if (run.current === 0) return same(run);
   return same(moveTo(run, run.current - 1, now));
 }

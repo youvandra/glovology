@@ -1,7 +1,8 @@
 // What the 576×288 lens shows for a run at a moment in time. Pure, so the phone preview, the
 // glasses renderer and the tests all read the same three lines.
 
-import { activeTimers, formatClock, type Run } from "@app/core/runner";
+import { activeTimers, formatClock, itemsAt, marksDone, type Run, stepScale } from "@app/core/runner";
+import { type MixLine, mixFactor, mixLines } from "@app/core/scale";
 
 export type LensView = {
   header: string;
@@ -72,7 +73,8 @@ function rawLensView(run: Run, now: number, mode: LensMode): LensView {
     };
   }
 
-  const header = `STEP ${run.current + 1}/${total}  ${run.protocolTitle}`;
+  const checklist = checklistFor(run);
+  const header = `STEP ${run.current + 1}/${total}${checklist?.tag ?? ""}  ${run.protocolTitle}`;
   if (!step) return { header, body: "", next: "", footer: "" };
   // Head down at the bench: clear the view, keep only running timers.
   if (mode === "hidden") {
@@ -83,34 +85,90 @@ function rawLensView(run: Run, now: number, mode: LensMode): LensView {
   const lastNote = run.notes.at(-1);
   const undoOpen = lastNote && now <= lastNote.undoUntil && lastNote.stepIndex === run.current;
 
-  let body = step.text;
-  let upcoming = nextLine(run);
+  const stepBody = checklist?.body ?? step.text;
+  let body = stepBody;
+  let upcoming = checklist?.next ?? nextLine(run);
   if (mode !== "step") upcoming = "";
   if (mode === "source") body = `Protocol says:\n${step.source}`;
   if (mode === "listening") body = "Listening… release to save the note";
   else if (undoOpen) {
     const left = Math.ceil((lastNote.undoUntil - now) / 1000);
-    body = `${step.text}\nNoted: ${lastNote.text}`;
+    body = `${stepBody}\nNoted: ${lastNote.text}`;
     upcoming = `Double-tap to undo (${left}s)`;
   }
 
-  return { header, body, next: upcoming, footer: footerFor(run, now) };
+  return { header, body, next: upcoming, footer: footerFor(run, now, checklist) };
+}
+
+type Checklist = { tag: string; body?: string; next: string; hint: string };
+
+/**
+ * A step checked off item by item. "each": one tap per tube, boxes show the gap before it is made.
+ * "mix": the lens walks the master mix one reagent at a time with the batch total, computed from
+ * the checked per-sample volume; the protocol's own line is one swipe away.
+ */
+function checklistFor(run: Run): Checklist | null {
+  const scale = stepScale(run, run.current);
+  const total = itemsAt(run, run.current);
+  if (total === 0) return null;
+  const done = marksDone(run, run.current);
+  const at = Math.min(done + 1, total);
+  if (scale === "each") {
+    return {
+      tag: `  TUBE ${at}/${total}`,
+      next: boxLine(done, total),
+      hint:
+        done < total
+          ? `Tap: tube ${done + 1} done  ·  Double-tap: undo`
+          : `All ${total} tubes done  ·  Tap: next`,
+    };
+  }
+  const step = run.steps[run.current];
+  const lines = step ? mixLines(step, "mix", run.samples) : [];
+  const factor = mixFactor(run.samples);
+  const head = `MIX x${factor} (${run.samples} + ${factor - run.samples} spare)`;
+  const now = lines[done];
+  const after = lines[done + 1];
+  return {
+    tag: `  REAGENT ${at}/${total}`,
+    body: now ? `${head}\n${reagentText(now)}` : `${head}\nAll ${total} reagents added. Mix and spin down.`,
+    next: `${boxLine(done, total)}${after ? `  Next: ${reagentText(after)}` : ""}`,
+    hint: now ? `Tap: ${now.reagent || "reagent"} added  ·  Double-tap: undo` : "Tap: next",
+  };
+}
+
+function reagentText(line: MixLine): string {
+  return `${line.total} ${line.unit}${line.reagent ? ` ${line.reagent}` : ""}`;
+}
+
+/** Items as a row of boxes, done ones filled. */
+function boxLine(done: number, total: number): string {
+  const shown = Math.min(total, 24);
+  const filled = Math.min(done, shown);
+  const boxes = "■".repeat(filled) + "□".repeat(shown - filled);
+  const more = total > shown ? ` +${total - shown}` : "";
+  return `${boxes}${more}  ${done}/${total}`;
 }
 
 function nextLine(run: Run): string {
   const after = run.steps[run.current + 1];
   if (!after) return "";
-  const line = `Next: ${after.text}`;
+  const reagents = stepScale(run, run.current + 1) === "mix" ? itemsAt(run, run.current + 1) : 0;
+  const line =
+    reagents > 0
+      ? `Next: master mix x${mixFactor(run.samples)}, ${reagents} reagents`
+      : `Next: ${after.text}`;
   return line.length > NEXT_MAX_CHARS ? `${line.slice(0, NEXT_MAX_CHARS - 1)}…` : line;
 }
 
-function footerFor(run: Run, now: number): string {
+function footerFor(run: Run, now: number, checklist: Checklist | null): string {
   const running = activeTimers(run).map((t) => `${t.label} ${formatClock(t.endsAt - now)}`);
   const justDone = run.timers
     .filter((t) => t.done && now - t.endsAt < DONE_VISIBLE_MS)
     .map((t) => `${t.label} DONE`);
   const parts = [...justDone, ...running];
   if (parts.length > 0) return parts.slice(0, 3).join("  ·  ");
+  if (checklist) return checklist.hint;
   const step = run.steps[run.current];
   const first = step?.timers[0];
   if (first) return `Swipe down to start ${first.label}`;

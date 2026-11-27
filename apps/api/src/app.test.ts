@@ -194,6 +194,19 @@ describe("POST /api/notion/run-log", () => {
     expect(writeRunLog).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps samples and marks, and refuses a mark on a step the run does not have", async () => {
+    const writeRunLog = vi.fn(async (_run: unknown) => ({ url: "https://notion.so/x" }));
+    const app = createApp({ complete: vi.fn(), readProtocol: vi.fn(), writeRunLog, sendAlert: vi.fn() });
+    const each = steps.map((s) => ({ ...s, scale: "each" as const }));
+    let run = startRun("r1", "Miniprep", each, 1_000, 2);
+    run = next(run, 2_000).run;
+    run = endRun(run, 61_000).run;
+    expect((await post(app, "/api/notion/run-log", run)).status).toBe(200);
+    expect(writeRunLog.mock.calls[0]?.[0]).toMatchObject({ samples: 2, marks: [{ item: 1 }] });
+    const over = { ...run, marks: [{ stepIndex: 4, item: 1, at: 2_000 }] };
+    expect((await post(app, "/api/notion/run-log", over)).status).toBe(400);
+  });
+
   it("splits a long log into batches Notion accepts", () => {
     let run = startRun("r1", "Long", steps, 0);
     run = {

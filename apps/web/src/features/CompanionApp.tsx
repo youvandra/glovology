@@ -1,6 +1,6 @@
 import { product } from "@app/config/constants";
-import type { GuardedStep } from "@app/core/guard";
-import type { Run } from "@app/core/runner";
+import type { Run, RunStep } from "@app/core/runner";
+import { suggestScale } from "@app/core/scale";
 import { useEffect, useRef, useState } from "react";
 import { getLens } from "../glasses/lens";
 import { idleView } from "../glasses/view";
@@ -9,12 +9,12 @@ import { ReviewPage } from "./review/ReviewPage";
 import { RunPage } from "./run/RunPage";
 import { runStore } from "./run/store";
 import { SetupPage } from "./setup/SetupPage";
-import { SAMPLE_PROTOCOL, sampleRequest } from "./setup/sample";
+import { sampleRequest } from "./setup/sample";
 
 type Phase =
   | { name: "setup" }
   | { name: "review"; title: string; protocol: string; result: ParseResult }
-  | { name: "run"; title: string; steps: GuardedStep[]; resume?: Run };
+  | { name: "run"; title: string; steps: RunStep[]; samples: number; resume?: Run };
 
 // The page the Even app opens on the phone. Setup and review happen here at the desk; during the
 // run the glasses carry the work and this page mirrors them.
@@ -37,19 +37,27 @@ export function CompanionApp() {
     function openSample() {
       const request = sampleRequest(window.location.search);
       if (!request) return;
-      const { title, text } = SAMPLE_PROTOCOL;
+      const { title, text } = request.protocol;
       api
         .parse(text)
         .then((result) => {
           const clean = result.steps.every((s) => s.status === "ok");
-          if (request === "run" && clean) setPhase({ name: "run", title, steps: result.steps });
+          const steps = result.steps.map((s) => ({ ...s, scale: suggestScale(s) }));
+          if (request.open === "run" && clean)
+            setPhase({ name: "run", title, steps, samples: request.samples });
           else setPhase({ name: "review", title, protocol: text, result });
         })
         .catch(() => undefined);
     }
     runStore.load().then((saved) => {
       if (saved) {
-        setPhase({ name: "run", title: saved.protocolTitle, steps: [...saved.steps], resume: saved });
+        setPhase({
+          name: "run",
+          title: saved.protocolTitle,
+          steps: [...saved.steps],
+          samples: saved.samples,
+          resume: saved,
+        });
         return;
       }
       openSample();
@@ -78,13 +86,14 @@ export function CompanionApp() {
           mode={phase.result.mode}
           note={phase.result.note}
           onBack={() => setPhase({ name: "setup" })}
-          onStart={(steps) => setPhase({ name: "run", title: phase.title, steps })}
+          onStart={(steps, samples) => setPhase({ name: "run", title: phase.title, steps, samples })}
         />
       )}
       {phase.name === "run" && (
         <RunPage
           title={phase.title}
           steps={phase.steps}
+          samples={phase.samples}
           resume={phase.resume}
           onDone={() => setPhase({ name: "setup" })}
         />

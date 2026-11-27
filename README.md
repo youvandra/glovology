@@ -31,15 +31,26 @@ from before the run starts, on everyday glasses with no camera.
    into short steps; the number guard compares every quantity in every step with its source
    sentence and blocks any step with a number missing from that sentence.
 2. **Review.** Blocked steps are edited and re-checked on the spot, flagged steps need a tick.
-   Nothing reaches the lens until every step passes.
+   Nothing reaches the lens until every step passes. Set the number of samples and mark each
+   step Once, Master Mix or Each Tube (suggested from the protocol's own words).
 3. **At the bench.** Ring or temple taps move through steps, swipes start timers and show the
    protocol source, the context menu ends the run. Timer warnings go to Telegram and the run
    log (step times and notes) goes to Notion.
 
+4. **Batches.** For N samples a master mix is made for N plus a spare (at least 10% over). The
+   app computes each total from the checked per-sample volume with exact decimal arithmetic; the
+   model never produces these numbers, and the server recomputes them for the log instead of
+   taking them from the phone. On the lens the mix is added one reagent at a time, and an Each
+   Tube step counts tubes 1 to N: a tap checks off the next one, so a tube or reagent cannot be
+   skipped or done twice, and the log records when each was done.
+
+![Master mix, one reagent at a time](docs/screenshots/lens-mix.png)
+![Tube count on the lens](docs/screenshots/lens-tubes.png)
+
 | Input on the glasses | Action |
 |---|---|
-| Tap | Next step |
-| Double tap | Back, or undo a fresh note |
+| Tap | Next step, or check off the next tube or reagent |
+| Double tap | Back, or undo a fresh note, tube or reagent |
 | Swipe down | Start the step's timers |
 | Swipe up | Show the protocol sentence for 6 s |
 | Context menu | Start timers, undo note, end run |

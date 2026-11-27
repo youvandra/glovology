@@ -52,7 +52,13 @@ export function readRun(raw: string): Run | null {
       Array.isArray(run.visits) &&
       Array.isArray(run.timers) &&
       Array.isArray(run.notes);
-    return ok ? (run as Run) : null;
+    if (!ok) return null;
+    // Runs stored before sample counts existed run as written.
+    return {
+      ...(run as Run),
+      samples: typeof run.samples === "number" ? run.samples : 1,
+      marks: run.marks ?? [],
+    };
   } catch {
     return null;
   }

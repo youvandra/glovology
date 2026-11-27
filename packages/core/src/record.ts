@@ -1,12 +1,56 @@
 // The run record as people read it: which notes belong to which step visit, and a plain-text copy
 // of the whole record for when the Notion log cannot be saved (no server, offline, daily cap).
 
-import { formatClock, type Note, type Run, type StepVisit } from "./runner";
+import { guardStep } from "./guard";
+import { formatClock, type Mark, type Note, type Run, type StepVisit } from "./runner";
+import { mixLines, mixLineText, type StepScale } from "./scale";
 
 /** What a record is written from: the run's timeline and its approved step texts. */
 export type RunRecord = Pick<Run, "protocolTitle" | "startedAt" | "endedAt" | "visits" | "notes"> & {
-  steps: readonly { text: string; source: string }[];
+  steps: readonly { text: string; source: string; scale?: StepScale }[];
+  samples?: number;
+  marks?: readonly Mark[];
 };
+
+/** Items checked off while this visit was open. */
+export function marksForVisit(run: Pick<RunRecord, "marks">, visit: StepVisit): Mark[] {
+  return (run.marks ?? []).filter(
+    (t) =>
+      t.stepIndex === visit.stepIndex &&
+      t.at >= visit.enteredAt &&
+      (visit.leftAt === null || t.at <= visit.leftAt),
+  );
+}
+
+/** "Tubes 1-8 (12:01:02 to 12:03:40 UTC)" for a visit, or "" if nothing was checked off. */
+export function markSummary(marks: readonly Mark[], scale: StepScale | undefined): string {
+  const first = marks[0];
+  const last = marks.at(-1);
+  if (!first || !last) return "";
+  const noun = scale === "mix" ? "Reagent" : "Tube";
+  const span = first === last ? `${noun} ${first.item}` : `${noun}s ${first.item}-${last.item}`;
+  return `${span} (${clock(first.at)} to ${clock(last.at)} UTC)`;
+}
+
+function clock(ms: number): string {
+  return new Date(ms).toISOString().slice(11, 19);
+}
+
+/**
+ * How the step repeats, recomputed from the step's own checked text: the record never takes a
+ * total from the phone. "" for a step that runs once.
+ */
+export function scaleText(step: RunRecord["steps"][number], samples: number, index: number): string {
+  if (samples < 2 || !step.scale || step.scale === "once") return "";
+  if (step.scale === "each") return `each of ${samples} tubes`;
+  const lines = mixLines(guardStep(step, step.source, index), "mix", samples);
+  return lines.length > 0 ? `master mix: ${lines.map(mixLineText).join("; ")}` : "";
+}
+
+/** "8 samples. " or "" for a run as written. */
+export function samplesText(run: Pick<RunRecord, "samples">): string {
+  return (run.samples ?? 1) > 1 ? `${run.samples} samples. ` : "";
+}
 
 /** Notes spoken while this visit was open, in the order they were taken. */
 export function notesForVisit(run: Pick<Run, "notes">, visit: StepVisit): Note[] {
@@ -27,7 +71,7 @@ export function runRecordText(run: RunRecord): string {
   const total = run.endedAt === null ? "in progress" : formatClock(run.endedAt - run.startedAt);
   const lines = [
     run.protocolTitle,
-    `Started ${utc(run.startedAt)}. Total time ${total}. ${run.notes.length} deviation notes.`,
+    `Started ${utc(run.startedAt)}. ${samplesText(run)}Total time ${total}. ${run.notes.length} deviation notes.`,
     "",
     "Steps as run:",
   ];
@@ -35,11 +79,14 @@ export function runRecordText(run: RunRecord): string {
     const step = run.steps[visit.stepIndex];
     const spent = visit.leftAt === null ? "" : ` (${formatClock(visit.leftAt - visit.enteredAt)})`;
     lines.push(`${utc(visit.enteredAt)}  Step ${visit.stepIndex + 1}${spent}: ${step?.text ?? ""}`);
+    const marks = markSummary(marksForVisit(run, visit), step?.scale);
+    if (marks) lines.push(`    ${marks}`);
     for (const note of notesForVisit(run, visit)) lines.push(`    Note: ${note.text}`);
   }
   lines.push("", "Approved protocol:");
   run.steps.forEach((s, i) => {
-    lines.push(`${i + 1}. ${s.text}  (source: ${s.source})`);
+    const scale = scaleText(s, run.samples ?? 1, i);
+    lines.push(`${i + 1}. ${s.text}${scale ? `  [${scale}]` : ""}  (source: ${s.source})`);
   });
   return lines.join("\n");
 }

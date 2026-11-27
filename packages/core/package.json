@@ -10,6 +10,7 @@
     "./quantities": "./src/quantities.ts",
     "./record": "./src/record.ts",
     "./runner": "./src/runner.ts",
+    "./scale": "./src/scale.ts",
     "./parse": "./src/parse.ts"
   }
 }

@@ -1,19 +1,18 @@
-import type { GuardedStep } from "@app/core/guard";
 import { notesForVisit, runRecordText } from "@app/core/record";
-import { activeTimers, formatClock, type Run } from "@app/core/runner";
+import { activeTimers, formatClock, itemsLeft, type Run, type RunStep } from "@app/core/runner";
 import { useState } from "react";
 import { LensPreview } from "../../components/LensPreview";
 import { Button } from "../../components/ui/Button";
 import { runStore } from "./store";
 import { useRun } from "./useRun";
 
-type Props = { title: string; steps: GuardedStep[]; resume?: Run; onDone: () => void };
+type Props = { title: string; steps: RunStep[]; samples: number; resume?: Run; onDone: () => void };
 
 // The phone during a run: a mirror of the lens, the same controls as the ring, and the record
 // as it is written. Gloved hands use the ring; this page is for whoever is beside the bench.
-export function RunPage({ title, steps, resume, onDone }: Props) {
+export function RunPage({ title, steps, samples, resume, onDone }: Props) {
   const { run, now, view, headDown, onGlasses, outbox, logUrl, logError, saving, retrySave, actions } =
-    useRun(title, steps, resume);
+    useRun(title, steps, samples, resume);
   const [draft, setDraft] = useState("");
   const [copied, setCopied] = useState(false);
   const copyRecord = () => {
@@ -45,7 +44,7 @@ export function RunPage({ title, steps, resume, onDone }: Props) {
           <Button variant="quiet" onClick={actions.back}>
             Back
           </Button>
-          <Button onClick={actions.next}>Next Step</Button>
+          <Button onClick={actions.next}>{itemsLeft(run) > 0 ? "Check Off" : "Next Step"}</Button>
           <Button
             variant="quiet"
             onClick={actions.startTimers}

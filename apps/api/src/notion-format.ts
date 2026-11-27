@@ -1,6 +1,13 @@
 // Pure conversions between Notion blocks and Glovology data. No network here, so it is tested.
 
-import { notesForVisit, type RunRecord } from "@app/core/record";
+import {
+  markSummary,
+  marksForVisit,
+  notesForVisit,
+  type RunRecord,
+  samplesText,
+  scaleText,
+} from "@app/core/record";
 import { formatClock } from "@app/core/runner";
 
 /** Notion takes at most 100 children per request, for a page and for a table alike. */
@@ -66,9 +73,8 @@ export function runLogPlan(run: RunRecord): RunLogPlan {
   const header = ["#", "Step", "Started (UTC)", "Ended (UTC)", "Time", "Notes"];
   const rows = run.visits.map((visit) => {
     const step = run.steps[visit.stepIndex];
-    const notes = notesForVisit(run, visit)
-      .map((n) => n.text)
-      .join("; ");
+    const marks = markSummary(marksForVisit(run, visit), step?.scale);
+    const notes = [marks, ...notesForVisit(run, visit).map((n) => n.text)].filter(Boolean).join("; ");
     const spent = visit.leftAt === null ? "" : formatClock(visit.leftAt - visit.enteredAt);
     return [
       String(visit.stepIndex + 1),
@@ -88,10 +94,15 @@ export function runLogPlan(run: RunRecord): RunLogPlan {
   const total = run.endedAt === null ? "in progress" : formatClock(run.endedAt - run.startedAt);
   const protocol: NotionBlock[] = [
     { type: "heading_3", heading_3: { rich_text: text("Approved protocol") } },
-    ...run.steps.map((s) => ({
-      type: "numbered_list_item",
-      numbered_list_item: { rich_text: text(`${s.text}  (source: ${s.source})`) },
-    })),
+    ...run.steps.map((s, i) => {
+      const scale = scaleText(s, run.samples ?? 1, i);
+      return {
+        type: "numbered_list_item",
+        numbered_list_item: {
+          rich_text: text(`${s.text}${scale ? `  [${scale}]` : ""}  (source: ${s.source})`),
+        },
+      };
+    }),
   ];
   return {
     page: [
@@ -99,7 +110,7 @@ export function runLogPlan(run: RunRecord): RunLogPlan {
         type: "paragraph",
         paragraph: {
           rich_text: text(
-            `Run started ${started} UTC. Total time ${total}. ${run.notes.length} deviation notes.`,
+            `Run started ${started} UTC. ${samplesText(run)}Total time ${total}. ${run.notes.length} deviation notes.`,
           ),
         },
       },

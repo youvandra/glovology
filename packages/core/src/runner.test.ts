@@ -6,10 +6,12 @@ import {
   back,
   endRun,
   formatClock,
+  itemsLeft,
   next,
   RunError,
   startRun,
   startTimers,
+  stepScale,
   tick,
   undoNote,
 } from "./runner";
@@ -105,5 +107,45 @@ describe("formatClock", () => {
     expect(formatClock(65_000)).toBe("1:05");
     expect(formatClock(3_725_000)).toBe("1:02:05");
     expect(formatClock(-5)).toBe("0:00");
+  });
+});
+
+describe("tubes at an each step", () => {
+  const each = steps.map((s, i) => ({ ...s, scale: i === 0 ? ("each" as const) : ("once" as const) }));
+
+  it("marks one tube per tap and moves on only after the last", () => {
+    let run = startRun("r1", "Test", each, T0, 3);
+    for (let i = 1; i <= 3; i++) run = next(run, T0 + i * 10_000).run;
+    expect(run.current).toBe(0);
+    expect(run.marks.map((m) => m.item)).toEqual([1, 2, 3]);
+    expect(itemsLeft(run)).toBe(0);
+    run = next(run, T0 + 40_000).run;
+    expect(run.current).toBe(1);
+  });
+
+  it("undoes a tube only within the undo window, then goes back", () => {
+    let run = startRun("r1", "Test", each, T0, 3);
+    run = next(run, T0 + 1_000).run;
+    run = back(run, T0 + 2_000).run;
+    expect(run.marks).toEqual([]);
+    run = next(run, T0 + 3_000).run;
+    run = next(run, T0 + 20_000).run;
+    run = back(run, T0 + 21_000).run;
+    expect(run.marks.map((m) => m.item)).toEqual([1]);
+    expect(run.current).toBe(0);
+    run = back(run, T0 + 40_000).run;
+    expect(run.marks.map((m) => m.item)).toEqual([1]);
+  });
+
+  it("runs every step once with one sample", () => {
+    let run = startRun("r1", "Test", each, T0);
+    expect(stepScale(run, 0)).toBe("once");
+    run = next(run, T0 + 1_000).run;
+    expect(run.current).toBe(1);
+    expect(run.marks).toEqual([]);
+  });
+
+  it("clamps the sample count", () => {
+    expect(startRun("r1", "Test", each, T0, 500).samples).toBe(96);
   });
 });

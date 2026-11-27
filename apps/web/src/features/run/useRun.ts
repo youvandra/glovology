@@ -2,7 +2,6 @@
 // The run itself lives in @app/core/runner; this hook only wires it to the outside world.
 
 import { alertText, type TimerAlert } from "@app/core/alert";
-import type { GuardedStep } from "@app/core/guard";
 import {
   addNote,
   back,
@@ -11,6 +10,7 @@ import {
   next,
   type Result,
   type Run,
+  type RunStep,
   startRun,
   startTimers,
   tick,
@@ -30,9 +30,9 @@ const SOURCE_VISIBLE_MS = 6_000;
 export type Outbox = { at: number; text: string; ok: boolean };
 
 /** Starts a new run from approved steps, or picks up `resume` where it was left. */
-export function useRun(title: string, steps: GuardedStep[], resume?: Run) {
+export function useRun(title: string, steps: RunStep[], samples: number, resume?: Run) {
   const [run, setRun] = useState<Run>(
-    () => resume ?? startRun(crypto.randomUUID(), title, steps, Date.now()),
+    () => resume ?? startRun(crypto.randomUUID(), title, steps, Date.now(), samples),
   );
   const [now, setNow] = useState(() => Date.now());
   const [mode, setMode] = useState<LensMode>("step");
@@ -190,8 +190,8 @@ export function useRun(title: string, steps: GuardedStep[], resume?: Run) {
   const view = lensView(run, now, headDown ? "hidden" : mode);
   const viewRef = useRef(view);
   viewRef.current = view;
-  // Redraw only when a line changes; the key is the three lines joined.
-  const viewKey = `${view.header}\n${view.body}\n${view.footer}`;
+  // Redraw only when a line changes; the key is the four lines joined.
+  const viewKey = `${view.header}\n${view.body}\n${view.next}\n${view.footer}`;
   // biome-ignore lint/correctness/useExhaustiveDependencies: viewKey is the change signal for viewRef.
   useEffect(() => {
     lensRef.current?.draw(viewRef.current).catch(() => setOnGlasses(false));

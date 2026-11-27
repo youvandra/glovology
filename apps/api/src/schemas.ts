@@ -2,12 +2,15 @@
 // Telegram, with caps sized well above a real bench run.
 
 import { hasLink, isTimerLabel } from "@app/core/alert";
+import { MAX_SAMPLES } from "@app/core/scale";
 import { z } from "zod";
 
 const MAX_STEPS = 200;
 const MAX_VISITS = 2_000;
 const MAX_NOTES = 500;
 const MAX_TEXT = 2_000;
+/** Tubes at an "each" step, or reagents in a mix. */
+const MAX_ITEMS = MAX_SAMPLES;
 
 const time = z.number().int().nonnegative();
 const line = (max: number) => z.string().max(max);
@@ -31,9 +34,11 @@ export const timerAlertSchema = z.object({
     .refine(isTimerLabel, "The timer label must be a single duration such as 10 min."),
 });
 
+// A step carries only how it repeats; master-mix totals are recomputed on the server.
 const stepSchema = z.object({
   text: line(MAX_TEXT),
   source: line(MAX_TEXT * 4),
+  scale: z.enum(["once", "mix", "each"]).optional(),
 });
 
 export const runSchema = z
@@ -41,6 +46,7 @@ export const runSchema = z
     id: line(100),
     protocolTitle: line(200),
     steps: z.array(stepSchema).min(1).max(MAX_STEPS),
+    samples: z.number().int().min(1).max(MAX_SAMPLES).default(1),
     current: z.number().int().nonnegative(),
     startedAt: time,
     endedAt: time.nullable(),
@@ -60,11 +66,23 @@ export const runSchema = z
         }),
       )
       .max(MAX_NOTES),
+    // Tubes or reagents checked off; a mix has at most one mark per quantity in its step text.
+    marks: z
+      .array(
+        z.object({
+          stepIndex: z.number().int().nonnegative(),
+          item: z.number().int().min(1).max(MAX_ITEMS),
+          at: time,
+        }),
+      )
+      .max(MAX_ITEMS * MAX_STEPS)
+      .default([]),
   })
   .refine(
     (r) =>
       r.visits.every((v) => v.stepIndex < r.steps.length) &&
-      r.notes.every((n) => n.stepIndex < r.steps.length),
+      r.notes.every((n) => n.stepIndex < r.steps.length) &&
+      r.marks.every((m) => m.stepIndex < r.steps.length),
     "A visit or note points at a step the run does not have.",
   );
 

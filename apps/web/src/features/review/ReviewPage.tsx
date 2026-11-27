@@ -1,4 +1,15 @@
 import { canStart, type GuardedStep, guardStep, isBlocking } from "@app/core/guard";
+import type { RunStep } from "@app/core/runner";
+import {
+  clampSamples,
+  MAX_SAMPLES,
+  mixFactor,
+  mixLines,
+  mixLineText,
+  type StepScale,
+  scalableQuantities,
+  suggestScale,
+} from "@app/core/scale";
 import { useState } from "react";
 import { Button } from "../../components/ui/Button";
 
@@ -9,8 +20,10 @@ type Props = {
   mode: "model" | "offline";
   note?: string;
   onBack: () => void;
-  onStart: (steps: GuardedStep[]) => void;
+  onStart: (steps: RunStep[], samples: number) => void;
 };
+
+const SCALE_LABEL: Record<StepScale, string> = { once: "Once", mix: "Master Mix", each: "Each Tube" };
 
 const chip = {
   ok: "bg-accent-soft text-accent",
@@ -25,6 +38,15 @@ const label = { ok: "Checked", flagged: "Confirm", blocked: "Blocked" } as const
 export function ReviewPage({ title, protocol, initial, mode, note, onBack, onStart }: Props) {
   const [steps, setSteps] = useState(initial);
   const [confirmed, setConfirmed] = useState<Set<number>>(new Set());
+  const [samples, setSamples] = useState(1);
+  const [scales, setScales] = useState<Record<number, StepScale>>(() =>
+    Object.fromEntries(initial.map((s) => [s.index, suggestScale(s)])),
+  );
+  const scaleOf = (step: GuardedStep): StepScale => {
+    const chosen = scales[step.index] ?? "once";
+    // A step with nothing to multiply cannot be a mix.
+    return chosen === "mix" && scalableQuantities(step).length === 0 ? "once" : chosen;
+  };
 
   function edit(index: number, text: string) {
     setSteps((all) =>
@@ -63,6 +85,24 @@ export function ReviewPage({ title, protocol, initial, mode, note, onBack, onSta
         <p className="text-app-body text-ink-2">
           {steps.length} steps · {counts.ok} checked · {counts.flagged} to confirm · {counts.blocked} blocked
         </p>
+        <label className="flex items-center gap-3 pt-2 text-app-body">
+          <span>Samples</span>
+          <input
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={MAX_SAMPLES}
+            value={samples}
+            onChange={(e) => setSamples(clampSamples(Number(e.target.value)))}
+            aria-label="Number of samples"
+            className="num h-11 w-20 rounded-control border border-line bg-surface px-3"
+          />
+          <span className="text-app-label text-ink-3">
+            {samples > 1
+              ? `Master mix made for ${mixFactor(samples)} (${samples} + ${mixFactor(samples) - samples} spare)`
+              : "The protocol runs as written"}
+          </span>
+        </label>
         {mode === "offline" && (
           <p className="text-app-label text-ink-3">
             Split line by line without a model{note ? `: ${note}` : "."}
@@ -90,6 +130,47 @@ export function ReviewPage({ title, protocol, initial, mode, note, onBack, onSta
               <p className="mt-2 text-app-body font-medium">{step.text}</p>
             )}
             <p className="mt-2 text-app-label text-ink-3">Source: {step.source}</p>
+            {samples > 1 && (
+              <div className="mt-3 space-y-2">
+                <fieldset className="flex gap-1">
+                  <legend className="sr-only">Step {step.index + 1} repeats</legend>
+                  {(["once", "mix", "each"] as const)
+                    .filter((s) => s !== "mix" || scalableQuantities(step).length > 0)
+                    .map((s) => (
+                      <label
+                        key={s}
+                        className={`cursor-pointer rounded-pill px-3 py-1 text-app-label font-medium has-[:focus-visible]:outline-2 ${
+                          scaleOf(step) === s ? "bg-ink text-canvas" : "bg-sunken text-ink-2"
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          className="sr-only"
+                          name={`scale-${step.index}`}
+                          checked={scaleOf(step) === s}
+                          onChange={() => setScales((all) => ({ ...all, [step.index]: s }))}
+                        />
+                        {SCALE_LABEL[s]}
+                      </label>
+                    ))}
+                </fieldset>
+                {scaleOf(step) === "mix" && (
+                  <ul className="num text-app-label text-ink-2">
+                    {mixLines(step, "mix", samples).map((l) => (
+                      <li key={l.from.start}>
+                        {mixLineText(l)}
+                        {l.reagent && <span className="text-ink-3"> {l.reagent}</span>}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {scaleOf(step) === "each" && (
+                  <p className="text-app-label text-ink-2">
+                    Counted tube by tube on the lens, 1 to {samples}.
+                  </p>
+                )}
+              </div>
+            )}
             {step.issues.length > 0 && (
               <ul className="mt-2 space-y-1">
                 {step.issues.map((issue) => (
@@ -117,7 +198,16 @@ export function ReviewPage({ title, protocol, initial, mode, note, onBack, onSta
       </ol>
 
       <div className="sticky bottom-0 -mx-4 border-t border-line bg-canvas/95 px-4 py-3 backdrop-blur">
-        <Button className="w-full" disabled={!ready} onClick={() => onStart(steps)}>
+        <Button
+          className="w-full"
+          disabled={!ready}
+          onClick={() =>
+            onStart(
+              steps.map((s) => ({ ...s, scale: scaleOf(s) })),
+              samples,
+            )
+          }
+        >
           {ready ? "Approve and Start Run" : "Fix blocked steps and confirm flagged ones"}
         </Button>
       </div>

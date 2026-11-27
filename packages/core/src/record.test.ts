@@ -36,3 +36,28 @@ describe("run record", () => {
     expect(text).toContain("2. Incubate for 5 min  (source: Incubate for 5 min.)");
   });
 });
+
+describe("run record with samples", () => {
+  it("lists tube times and recomputes the mix from the step text", () => {
+    const mix = "Make a master mix with 10 µL buffer per reaction.";
+    const [mixStep] = guardProtocol([{ text: mix, source: mix }], mix);
+    const [addStep] = steps;
+    if (!mixStep || !addStep) throw new Error("expected steps");
+    const batch = [
+      { ...mixStep, scale: "mix" as const },
+      { ...addStep, scale: "each" as const },
+    ];
+    let run = startRun("r1", "PCR", batch, 0, 2);
+    run = next(run, 500).run; // reagent 1 of the mix
+    run = next(run, 1_000).run; // on to the each step
+    run = next(run, 2_000).run;
+    run = next(run, 3_000).run;
+    run = endRun(run, 60_000).run;
+    const text = runRecordText(run);
+    expect(text).toContain("    Reagent 1 (00:00:00 to 00:00:00 UTC)");
+    expect(text).toContain("2 samples. Total time 1:00.");
+    expect(text).toContain("    Tubes 1-2 (00:00:02 to 00:00:03 UTC)");
+    expect(text).toContain("[master mix: 10 µL x 3 = 30 µL]");
+    expect(text).toContain("[each of 2 tubes]");
+  });
+});

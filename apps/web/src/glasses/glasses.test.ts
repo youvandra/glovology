@@ -104,3 +104,48 @@ describe("hidden lens", () => {
     expect(view.footer).toContain("4:59");
   });
 });
+
+describe("lensView with samples", () => {
+  const mixProtocol =
+    "Make a master mix with, per reaction, 10 µL buffer and 2.5 µL primer. Add 20 µL to each tube.";
+  const batch = guardProtocol(
+    [
+      {
+        text: "Make a master mix with, per reaction, 10 µL buffer and 2.5 µL primer.",
+        source: "Make a master mix with, per reaction, 10 µL buffer and 2.5 µL primer.",
+      },
+      { text: "Add 20 µL to each tube.", source: "Add 20 µL to each tube." },
+    ],
+    mixProtocol,
+  ).map((s, i) => ({ ...s, scale: i === 0 ? ("mix" as const) : ("each" as const) }));
+
+  it("walks the mix one reagent at a time with batch totals", () => {
+    let run = startRun("r1", "PCR", batch, T0, 8);
+    let view = lensView(run, T0);
+    expect(view.header).toBe("STEP 1/2  REAGENT 1/2  PCR");
+    expect(view.body).toBe("MIX x9 (8 + 1 spare)\n90 μL buffer");
+    expect(view.next).toBe("□□  0/2  Next: 22.5 μL primer");
+    expect(view.footer).toBe("Tap: buffer added  ·  Double-tap: undo");
+    run = next(run, T0 + 1_000).run;
+    run = next(run, T0 + 2_000).run;
+    view = lensView(run, T0 + 2_000);
+    expect(run.current).toBe(0);
+    expect(view.body).toBe("MIX x9 (8 + 1 spare)\nAll 2 reagents added. Mix and spin down.");
+    expect(view.footer).toBe("Tap: next");
+    run = next(run, T0 + 3_000).run;
+    expect(run.current).toBe(1);
+  });
+
+  it("counts tubes in the header, the box row and the footer", () => {
+    let run = startRun("r1", "PCR", batch, T0, 4);
+    for (let i = 1; i <= 4; i++) run = next(run, T0 + i * 1_000).run;
+    const view = lensView(run, T0 + 4_000);
+    expect(view.header).toBe("STEP 2/2  TUBE 2/4  PCR");
+    expect(view.next).toBe("■□□□  1/4");
+    expect(view.footer).toBe("Tap: tube 2 done  ·  Double-tap: undo");
+    for (let i = 0; i < 3; i++) run = next(run, T0 + 10_000 + i).run;
+    expect(run.current).toBe(1);
+    expect(lensView(run, T0 + 20_000).footer).toBe("All 4 tubes done  ·  Tap: next");
+    expect(lensView(run, T0 + 20_000).next).toBe("■■■■  4/4");
+  });
+});
