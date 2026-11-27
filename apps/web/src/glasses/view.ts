@@ -3,7 +3,16 @@
 
 import { activeTimers, formatClock, type Run } from "@app/core/runner";
 
-export type LensView = { header: string; body: string; footer: string };
+export type LensView = {
+  header: string;
+  body: string;
+  /** Dim line under the step: what comes next, so the scientist can reach for it. */
+  next: string;
+  footer: string;
+};
+
+/** The next step is a preview, so it gets one short line. */
+const NEXT_MAX_CHARS = 60;
 
 /**
  * The G2 font has no glyph for U+00B5 (micro sign), so "250 µL" would show as "250  L" and read as
@@ -15,7 +24,12 @@ export function lensText(text: string): string {
 }
 
 function forLens(view: LensView): LensView {
-  return { header: lensText(view.header), body: lensText(view.body), footer: lensText(view.footer) };
+  return {
+    header: lensText(view.header),
+    body: lensText(view.body),
+    next: lensText(view.next),
+    footer: lensText(view.footer),
+  };
 }
 
 /** How long a finished timer stays on the lens. */
@@ -27,12 +41,14 @@ export function idleView(phase: "setup" | "review", title?: string): LensView {
     return forLens({
       header: `REVIEW  ${title ?? "Protocol"}`,
       body: "Check the steps on your phone.\nThe run starts here once you approve.",
+      next: "",
       footer: "Every number is checked against the protocol",
     });
   }
   return {
     header: "GLOVOLOGY",
     body: "Load a protocol on your phone.\nSteps, timers and notes appear here, hands-free.",
+    next: "",
     footer: "Waiting for a protocol",
   };
 }
@@ -51,30 +67,41 @@ function rawLensView(run: Run, now: number, mode: LensMode): LensView {
     return {
       header: `DONE  ${run.protocolTitle}`,
       body: `Run complete in ${formatClock(run.endedAt - run.startedAt)}.\n${run.notes.length} notes recorded.`,
+      next: "",
       footer: "Log is on your phone",
     };
   }
 
   const header = `STEP ${run.current + 1}/${total}  ${run.protocolTitle}`;
-  if (!step) return { header, body: "", footer: "" };
+  if (!step) return { header, body: "", next: "", footer: "" };
   // Head down at the bench: clear the view, keep only running timers.
   if (mode === "hidden") {
     const timers = activeTimers(run).map((t) => `${t.label} ${formatClock(t.endsAt - now)}`);
-    return { header: "", body: "", footer: timers.slice(0, 3).join("  ·  ") };
+    return { header: "", body: "", next: "", footer: timers.slice(0, 3).join("  ·  ") };
   }
 
   const lastNote = run.notes.at(-1);
   const undoOpen = lastNote && now <= lastNote.undoUntil && lastNote.stepIndex === run.current;
 
   let body = step.text;
+  let upcoming = nextLine(run);
+  if (mode !== "step") upcoming = "";
   if (mode === "source") body = `Protocol says:\n${step.source}`;
   if (mode === "listening") body = "Listening… release to save the note";
   else if (undoOpen) {
     const left = Math.ceil((lastNote.undoUntil - now) / 1000);
-    body = `${step.text}\n\nNoted: ${lastNote.text}\nDouble-tap to undo (${left}s)`;
+    body = `${step.text}\nNoted: ${lastNote.text}`;
+    upcoming = `Double-tap to undo (${left}s)`;
   }
 
-  return { header, body, footer: footerFor(run, now) };
+  return { header, body, next: upcoming, footer: footerFor(run, now) };
+}
+
+function nextLine(run: Run): string {
+  const after = run.steps[run.current + 1];
+  if (!after) return "";
+  const line = `Next: ${after.text}`;
+  return line.length > NEXT_MAX_CHARS ? `${line.slice(0, NEXT_MAX_CHARS - 1)}…` : line;
 }
 
 function footerFor(run: Run, now: number): string {

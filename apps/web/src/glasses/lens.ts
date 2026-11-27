@@ -19,16 +19,21 @@ import type { Vec } from "./tilt";
 import type { LensView } from "./view";
 
 const BRIDGE_WAIT_MS = 2_500;
-const MAX_BODY_CHARS = 420;
+/** About four lens lines of ~65 characters fit the step slot. */
+const MAX_BODY_CHARS = 260;
 
 type Slot = { id: number; name: keyof LensView; y: number; height: number; capture: 0 | 1 };
 
-// 576×288 lens: a header line, the step, and a timer line.
+// 576×288 lens: a header line, the step, a dim next-step line, and a timer line.
 const SLOTS: Slot[] = [
   { id: 1, name: "header", y: 0, height: 36, capture: 0 },
-  { id: 2, name: "body", y: 40, height: 188, capture: 1 },
-  { id: 3, name: "footer", y: 232, height: 56, capture: 0 },
+  { id: 2, name: "body", y: 40, height: 148, capture: 1 },
+  { id: 3, name: "next", y: 190, height: 38, capture: 0 },
+  { id: 4, name: "footer", y: 232, height: 56, capture: 0 },
 ];
+
+/** Brightness 0 to 4 (device default 4): the step brightest, the next step dimmest. */
+const BRIGHTNESS: Record<keyof LensView, number> = { header: 3, body: 4, next: 2, footer: 3 };
 
 async function connectBridge(): Promise<EvenAppBridge | null> {
   // The SDK hands out a bridge object even in a plain browser; only the Even host injects this.
@@ -109,7 +114,7 @@ export class Lens {
             containerName: s.name,
             zOrderIndex: s.id,
             content: clip(s.name, view[s.name]),
-            textColor: s.name === "body" ? 4 : 3,
+            textColor: BRIGHTNESS[s.name],
             isEventCapture: s.capture,
           }),
       );

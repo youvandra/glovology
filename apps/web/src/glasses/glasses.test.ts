@@ -42,8 +42,17 @@ describe("lensView", () => {
     expect(lensView(run, T0)).toEqual({
       header: "STEP 2/2  Miniprep",
       body: "Incubate 37 °C, 5 min",
+      next: "",
       footer: "Swipe down to start 5 min",
     });
+  });
+
+  it("previews the next step on a dim line, and shows the undo hint there while a note is fresh", () => {
+    const run = startRun("r", "Miniprep", steps, T0);
+    expect(lensView(run, T0).next).toBe("Next: Incubate 37 °C, 5 min");
+    expect(lensView(run, T0, "source").next).toBe("");
+    const noted = addNote(run, "used 210 µL", T0).run;
+    expect(lensView(noted, T0 + 1_000).next).toBe("Double-tap to undo (4s)");
   });
 
   it("counts a running timer down and marks it done", () => {
@@ -55,9 +64,10 @@ describe("lensView", () => {
 
   it("shows a fresh note with its undo countdown", () => {
     const run = addNote(startRun("r", "Miniprep", steps, T0), "used 210 µL", T0).run;
-    expect(lensView(run, T0 + 1_200).body).toBe(
-      "Add 200 μL buffer\n\nNoted: used 210 μL\nDouble-tap to undo (4s)",
-    );
+    expect(lensView(run, T0 + 1_200)).toMatchObject({
+      body: "Add 200 μL buffer\nNoted: used 210 μL",
+      next: "Double-tap to undo (4s)",
+    });
     expect(lensView(run, T0 + 6_000).body).toBe("Add 200 μL buffer");
   });
 
