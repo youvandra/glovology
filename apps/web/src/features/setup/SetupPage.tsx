@@ -1,0 +1,110 @@
+import { useState } from "react";
+import { Button } from "../../components/ui/Button";
+import { api, type ParseResult } from "../../lib/api";
+
+type Props = {
+  onParsed: (title: string, protocol: string, result: ParseResult) => void;
+};
+
+// At the desk, before gloves: bring the protocol in and let Glovology split and check it.
+export function SetupPage({ onParsed }: Props) {
+  const [title, setTitle] = useState("");
+  const [text, setText] = useState("");
+  const [link, setLink] = useState("");
+  const [busy, setBusy] = useState<"import" | "check" | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function importNotion() {
+    setBusy("import");
+    setError(null);
+    try {
+      const page = await api.notionProtocol(link);
+      setTitle(page.title);
+      setText(page.text);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function check() {
+    setBusy("check");
+    setError(null);
+    try {
+      onParsed(title.trim() || "Protocol", text, await api.parse(text));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <section className="space-y-6">
+      <header>
+        <h1 className="text-app-title font-semibold">New run</h1>
+        <p className="mt-1 text-app-body text-ink-2">
+          Bring in the protocol before you glove up. Every number on the lens will be checked against it.
+        </p>
+      </header>
+
+      <div className="space-y-2">
+        <label htmlFor="notion" className="text-app-label font-medium uppercase tracking-wider text-ink-3">
+          Notion Page
+        </label>
+        <div className="flex gap-2">
+          <input
+            id="notion"
+            value={link}
+            onChange={(e) => setLink(e.target.value)}
+            placeholder="https://www.notion.so/…"
+            className="h-11 min-w-0 flex-1 rounded-control border border-line bg-surface px-3 text-app-body"
+          />
+          <Button variant="quiet" onClick={importNotion} disabled={link.trim() === "" || busy !== null}>
+            {busy === "import" ? "Importing…" : "Import"}
+          </Button>
+        </div>
+      </div>
+
+      <div className="space-y-2">
+        <label htmlFor="title" className="text-app-label font-medium uppercase tracking-wider text-ink-3">
+          Title
+        </label>
+        <input
+          id="title"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder="Plasmid miniprep"
+          className="h-11 w-full rounded-control border border-line bg-surface px-3 text-app-body"
+        />
+      </div>
+
+      <div className="space-y-2">
+        <label htmlFor="protocol" className="text-app-label font-medium uppercase tracking-wider text-ink-3">
+          Protocol Text
+        </label>
+        <textarea
+          id="protocol"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          rows={12}
+          placeholder={
+            "1. Add 250 µL Buffer P1 and resuspend the pellet.\n2. Add 250 µL Buffer P2 and invert 4–6 times."
+          }
+          className="w-full rounded-control border border-line bg-surface p-3 font-mono text-app-body"
+        />
+      </div>
+
+      {error && (
+        <p role="alert" className="rounded-control bg-sunken p-3 text-app-body text-danger">
+          {error}
+        </p>
+      )}
+
+      <Button className="w-full" onClick={check} disabled={text.trim() === "" || busy !== null}>
+        {busy === "check" ? "Splitting and checking…" : "Check Steps"}
+      </Button>
+    </section>
+  );
+}

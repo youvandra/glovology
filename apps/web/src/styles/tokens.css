@@ -12,7 +12,7 @@
   --color-*: initial;
 
   /* Neutrals — light theme by default; secondary ink kept >= 4.5:1 on surface. */
-  --color-canvas: #f7f6f3; /* page background (REBRAND) */
+  --color-canvas: #f6f7f5; /* page background */
   --color-surface: #ffffff; /* cards, panels */
   --color-sunken: #efede8; /* inputs, wells */
   --color-line: #d9d5cc; /* firm borders; light themes wash out without them */
@@ -21,9 +21,14 @@
   --color-ink-3: #6f6a60; /* tertiary, captions; check 4.5:1 before using for body */
 
   /* One accent, saturated enough to read on canvas. One solid-accent anchor per screen. */
-  --color-accent: #1f5eff; /* REBRAND */
+  --color-accent: #0b6e4f; /* lab green */
   --color-accent-ink: #ffffff; /* text on accent */
-  --color-accent-soft: #e6edff;
+  --color-accent-soft: #e2f1eb;
+
+  /* The lens preview: G2 draws green light on black. */
+  --color-lens: #050806;
+  --color-lens-ink: #5dff8f;
+  --color-lens-dim: #2f9c55;
 
   /* State colours mean state only. */
   --color-ok: #137a3f;

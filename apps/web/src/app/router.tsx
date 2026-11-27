@@ -1,11 +1,12 @@
-import { createBrowserRouter } from "react-router";
-import { LandingPage } from "../features/landing/LandingPage";
+import { createHashRouter } from "react-router";
+import { CompanionApp } from "../features/CompanionApp";
 
-// Landing sells to a stranger; /app is the product. The app loads on demand so the landing stays light.
-export const router = createBrowserRouter([
-  { path: "/", element: <LandingPage /> },
+// Hash routes, because the packaged .ehpk serves files without a server to rewrite paths.
+// "/" is the companion the Even app opens; the landing page lives on its own route.
+export const router = createHashRouter([
+  { path: "/", element: <CompanionApp /> },
   {
-    path: "/app",
-    lazy: async () => ({ Component: (await import("../features/dashboard/DashboardPage")).DashboardPage }),
+    path: "/about",
+    lazy: async () => ({ Component: (await import("../features/landing/LandingPage")).LandingPage }),
   },
 ]);

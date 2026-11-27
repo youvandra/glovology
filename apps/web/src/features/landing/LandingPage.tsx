@@ -8,7 +8,7 @@ export function LandingPage() {
     <main>
       <header className="page flex h-16 items-center justify-between">
         <span className="font-medium">{product.name}</span>
-        <ButtonLink to="/app" variant="quiet">
+        <ButtonLink to="/" variant="quiet">
           Open App
         </ButtonLink>
       </header>
@@ -20,7 +20,7 @@ export function LandingPage() {
           One sentence a stranger can repeat: who loses what, how often, and what this does about it.
         </p>
         <div className="mt-10 flex gap-3">
-          <ButtonLink to="/app">
+          <ButtonLink to="/">
             Open App <ArrowRight size={16} aria-hidden />
           </ButtonLink>
         </div>

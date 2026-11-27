@@ -3,7 +3,6 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./constants": "./src/constants.ts",
-    "./deployments": "./src/deployments.ts"
+    "./constants": "./src/constants.ts"
   }
 }

@@ -1,0 +1,144 @@
+// Drives one run: the clock, glasses input, the lens, Telegram alerts and the Notion log.
+// The run itself lives in @app/core/runner; this hook only wires it to the outside world.
+
+import type { GuardedStep } from "@app/core/guard";
+import {
+  addNote,
+  back,
+  type Effect,
+  endRun,
+  next,
+  type Result,
+  type Run,
+  startRun,
+  startTimers,
+  tick,
+  undoNote,
+} from "@app/core/runner";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { MENU } from "../../glasses/input";
+import { connectBridge, Lens } from "../../glasses/lens";
+import { type LensMode, lensView } from "../../glasses/view";
+import { api } from "../../lib/api";
+
+const TICK_MS = 500;
+const SOURCE_VISIBLE_MS = 6_000;
+
+export type Outbox = { at: number; text: string; ok: boolean };
+
+export function useRun(title: string, steps: GuardedStep[]) {
+  const [run, setRun] = useState<Run>(() => startRun(crypto.randomUUID(), title, steps, Date.now()));
+  const [now, setNow] = useState(() => Date.now());
+  const [mode, setMode] = useState<LensMode>("step");
+  const [onGlasses, setOnGlasses] = useState(false);
+  const [outbox, setOutbox] = useState<Outbox[]>([]);
+  const [logUrl, setLogUrl] = useState<string | null>(null);
+  const [logError, setLogError] = useState<string | null>(null);
+  const runRef = useRef(run);
+  const lastTick = useRef(run.startedAt);
+  const lensRef = useRef<Lens | null>(null);
+
+  const handleEffects = useCallback((effects: Effect[]) => {
+    for (const effect of effects) {
+      if (effect.type === "timer_warning" || effect.type === "timer_done") {
+        const r = runRef.current;
+        const step = r.steps[effect.timer.stepIndex];
+        const text =
+          effect.type === "timer_warning"
+            ? `⏱ ${effect.timer.label} timer ends in 1 min. ${r.protocolTitle}, step ${effect.timer.stepIndex + 1}: ${step?.text ?? ""}`
+            : `✅ ${effect.timer.label} timer is done. ${r.protocolTitle}, step ${effect.timer.stepIndex + 1}: ${step?.text ?? ""}`;
+        api
+          .alert(text)
+          .then(() => setOutbox((o) => [...o, { at: Date.now(), text, ok: true }]))
+          .catch(() => setOutbox((o) => [...o, { at: Date.now(), text, ok: false }]));
+      }
+      if (effect.type === "run_ended") {
+        api
+          .runLog(effect.run)
+          .then((r) => setLogUrl(r.url))
+          .catch((e: Error) => setLogError(e.message));
+      }
+    }
+  }, []);
+
+  const apply = useCallback(
+    (fn: (r: Run, t: number) => Result) => {
+      const result = fn(runRef.current, Date.now());
+      runRef.current = result.run;
+      setRun(result.run);
+      handleEffects(result.effects);
+    },
+    [handleEffects],
+  );
+
+  const actions = {
+    next: () => apply(next),
+    back: () => {
+      const last = runRef.current.notes.at(-1);
+      // While a note can still be undone, double tap undoes it instead of going back.
+      if (last && Date.now() <= last.undoUntil) apply(undoNote);
+      else apply(back);
+    },
+    startTimers: () => apply(startTimers),
+    note: (text: string) => apply((r, t) => addNote(r, text, t)),
+    undo: () => apply(undoNote),
+    end: () => apply(endRun),
+    showSource: () => {
+      setMode("source");
+      setTimeout(() => setMode("step"), SOURCE_VISIBLE_MS);
+    },
+  };
+  const actionsRef = useRef(actions);
+  actionsRef.current = actions;
+
+  // Clock.
+  useEffect(() => {
+    const id = setInterval(() => {
+      const t = Date.now();
+      apply((r) => tick(r, t, lastTick.current));
+      lastTick.current = t;
+      setNow(t);
+    }, TICK_MS);
+    return () => clearInterval(id);
+  }, [apply]);
+
+  // Glasses.
+  useEffect(() => {
+    let off: (() => void) | undefined;
+    let cancelled = false;
+    connectBridge().then((bridge) => {
+      if (!bridge || cancelled) return;
+      const lens = new Lens(bridge);
+      lensRef.current = lens;
+      setOnGlasses(true);
+      off = lens.onAction((action) => {
+        const a = actionsRef.current;
+        if (action.type === "next") a.next();
+        else if (action.type === "back") a.back();
+        else if (action.type === "timers") a.startTimers();
+        else if (action.type === "source") a.showSource();
+        else if (action.type === "menu") {
+          if (action.id === MENU.startTimers) a.startTimers();
+          if (action.id === MENU.undoNote) a.undo();
+          if (action.id === MENU.endRun) a.end();
+        }
+      });
+    });
+    return () => {
+      cancelled = true;
+      off?.();
+    };
+  }, []);
+
+  const view = lensView(run, now, mode);
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  // Redraw only when a line changes; the key is the three lines joined.
+  const viewKey = `${view.header}\n${view.body}\n${view.footer}`;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: viewKey is the change signal for viewRef.
+  useEffect(() => {
+    lensRef.current?.draw(viewRef.current).catch(() => setOnGlasses(false));
+  }, [viewKey, onGlasses]);
+
+  return { run, now, view, onGlasses, outbox, logUrl, logError, actions };
+}
