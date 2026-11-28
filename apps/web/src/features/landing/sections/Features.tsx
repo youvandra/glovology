@@ -1,8 +1,9 @@
 import { ArrowRight, ShootingStar, TrendUp } from "@phosphor-icons/react";
 import { type ReactElement, useState } from "react";
+import { Pill } from "../../../components/Pill";
 import { features, GITHUB, SAMPLE_RUN } from "../content";
 import { ArrowUpRightIcon, GitHubIcon } from "../icons";
-import { BracketLabel, IconLink, Pill, SectionTitle } from "../ui";
+import { BracketLabel, IconLink, SectionTitle } from "../ui";
 
 type Visual = (typeof features.items)[number]["visual"];
 

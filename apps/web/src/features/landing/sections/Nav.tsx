@@ -1,16 +1,7 @@
 import { useEffect, useState } from "react";
+import { Wordmark } from "../../../components/Wordmark";
 import { nav, SAMPLE_RUN } from "../content";
-import { LogoMark } from "../icons";
 import { SiteButton } from "../ui";
-
-export function Wordmark({ size = "nav" }: { size?: "nav" | "footer" }) {
-  return (
-    <span className="inline-flex items-center gap-1.5 text-site-ink">
-      <LogoMark className={size === "nav" ? "h-8 w-8.5" : "h-10 w-11"} />
-      <span className={`font-wordmark ${size === "nav" ? "text-site-h4" : "text-site-h3"}`}>Glovology</span>
-    </span>
-  );
-}
 
 function MenuButton({ open, onClick }: { open: boolean; onClick: () => void }) {
   return (

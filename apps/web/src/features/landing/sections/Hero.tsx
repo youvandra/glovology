@@ -1,5 +1,6 @@
 import { Target } from "@phosphor-icons/react";
 import type { ComponentType, SVGProps } from "react";
+import { Pill } from "../../../components/Pill";
 import { GITHUB, hero, SAMPLE_RUN, worksWith } from "../content";
 import {
   ArticleIcon,
@@ -10,7 +11,7 @@ import {
   ThermometerIcon,
   WavesIcon,
 } from "../icons";
-import { BracketLabel, Pill, SiteButton } from "../ui";
+import { BracketLabel, SiteButton } from "../ui";
 
 const NOTE_ICONS: Record<string, ComponentType<SVGProps<SVGSVGElement> & { weight?: number }>> = {
   scan: ScanIcon,

@@ -1,7 +1,8 @@
 import { FlowArrow, ListChecks, Microscope, Scan, SelectionBackground } from "@phosphor-icons/react";
 import { useState } from "react";
+import { Pill } from "../../../components/Pill";
 import { process } from "../content";
-import { BracketLabel, Pill, SectionTitle } from "../ui";
+import { BracketLabel, SectionTitle } from "../ui";
 
 const ICONS = {
   scan: Scan,

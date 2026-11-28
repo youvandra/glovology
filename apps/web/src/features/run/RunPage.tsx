@@ -93,7 +93,7 @@ export function RunPage({ title, steps, samples, resume, onDone }: Props) {
       )}
 
       <div className="rounded-card border border-line bg-surface p-4">
-        <h2 className="text-app-label font-medium uppercase tracking-wider text-ink-3">Timers</h2>
+        <h2 className="font-mono text-site-tag uppercase text-ink-3">Timers</h2>
         {run.timers.length === 0 ? (
           <p className="mt-2 text-app-body text-ink-3">No timer running.</p>
         ) : (
@@ -135,7 +135,7 @@ export function RunPage({ title, steps, samples, resume, onDone }: Props) {
       </div>
 
       <div className="rounded-card border border-line bg-surface p-4">
-        <h2 className="text-app-label font-medium uppercase tracking-wider text-ink-3">Record</h2>
+        <h2 className="font-mono text-site-tag uppercase text-ink-3">Record</h2>
         <ol className="mt-2 space-y-2 text-app-body">
           {run.visits.map((v) => (
             <li key={`${v.stepIndex}-${v.enteredAt}`}>

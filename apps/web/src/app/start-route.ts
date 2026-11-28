@@ -5,9 +5,5 @@ if (window.location.hash === "" && window.location.search === "" && !("flutter_i
   window.location.replace("#/about");
 }
 
-// The landing page is dark; paint the page dark before its chunk loads so it never flashes light.
-const markSite = () => {
-  document.documentElement.toggleAttribute("data-site", window.location.hash.startsWith("#/about"));
-};
-markSite();
-window.addEventListener("hashchange", markSite);
+// The landing and the app are both dark; paint the page dark before any chunk loads.
+document.documentElement.toggleAttribute("data-site", true);

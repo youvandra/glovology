@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Pill } from "../../components/Pill";
 import { Button } from "../../components/ui/Button";
 import { api, type ParseResult } from "../../lib/api";
 import { SAMPLE_PROTOCOL } from "./sample";
@@ -44,14 +45,15 @@ export function SetupPage({ onParsed }: Props) {
   return (
     <section className="space-y-6">
       <header>
-        <h1 className="text-app-title font-semibold">New run</h1>
+        <Pill>Step 1 of 3 · at the desk</Pill>
+        <h1 className="mt-3 text-site-h4 font-medium">New run</h1>
         <p className="mt-1 text-app-body text-ink-2">
           Bring in the protocol before you glove up. Every number on the lens will be checked against it.
         </p>
       </header>
 
       <div className="space-y-2">
-        <label htmlFor="notion" className="text-app-label font-medium uppercase tracking-wider text-ink-3">
+        <label htmlFor="notion" className="font-mono text-site-tag uppercase text-ink-3">
           Notion Page
         </label>
         <div className="flex gap-2">
@@ -70,7 +72,7 @@ export function SetupPage({ onParsed }: Props) {
 
       <div className="space-y-2">
         <div className="flex items-baseline justify-between">
-          <label htmlFor="title" className="text-app-label font-medium uppercase tracking-wider text-ink-3">
+          <label htmlFor="title" className="font-mono text-site-tag uppercase text-ink-3">
             Title
           </label>
           <button
@@ -95,7 +97,7 @@ export function SetupPage({ onParsed }: Props) {
       </div>
 
       <div className="space-y-2">
-        <label htmlFor="protocol" className="text-app-label font-medium uppercase tracking-wider text-ink-3">
+        <label htmlFor="protocol" className="font-mono text-site-tag uppercase text-ink-3">
           Protocol Text
         </label>
         <textarea

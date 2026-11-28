@@ -99,7 +99,7 @@ export function Problem() {
                 <p className="text-site-body text-site-ink-2 transition-colors duration-300 group-hover:text-site-ink">
                   {stat.title}
                 </p>
-                <p className="text-site-small text-site-blue-ink desk:max-h-0 desk:overflow-hidden desk:opacity-0 desk:transition-[max-height,opacity] desk:duration-500 desk:ease-out desk:group-hover:max-h-24 desk:group-hover:opacity-100">
+                <p className="text-site-small text-site-accent-ink desk:max-h-0 desk:overflow-hidden desk:opacity-0 desk:transition-[max-height,opacity] desk:duration-500 desk:ease-out desk:group-hover:max-h-24 desk:group-hover:opacity-100">
                   {stat.body}
                 </p>
               </div>

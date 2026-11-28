@@ -1,24 +1,24 @@
 import { Handshake } from "@phosphor-icons/react";
+import { Wordmark } from "../../../components/Wordmark";
 import { cta, footer, GITHUB, SAMPLE_RUN } from "../content";
 import { GitHubIcon } from "../icons";
 import { BracketLabel, SiteButton } from "../ui";
-import { Wordmark } from "./Nav";
 
 export function Cta() {
   return (
     <section
       aria-labelledby="cta-title"
-      className="flex w-full max-w-site flex-col bg-site-blue tab:flex-row"
+      className="flex w-full max-w-site flex-col bg-site-accent tab:flex-row"
     >
       <div className="relative min-h-60 overflow-hidden tab:w-137">
         <img loading="lazy" src={cta.visual} alt="" className="absolute inset-0 size-full object-cover" />
-        <p className="relative mt-36 mr-12 bg-site-blue px-4 py-3 text-site-body text-site-ink tab:mt-38 tab:max-w-125 tab:pl-15">
+        <p className="relative mt-36 mr-12 bg-site-accent px-4 py-3 text-site-body text-site-ink tab:mt-38 tab:max-w-125 tab:pl-15">
           {cta.note}
         </p>
       </div>
       <div className="flex flex-1 flex-col justify-between gap-12 p-4 pb-8 tab:p-8">
         <div className="flex flex-col items-start gap-3">
-          <BracketLabel icon={Handshake} tone="blue">
+          <BracketLabel icon={Handshake} tone="accent">
             {cta.eyebrow}
           </BracketLabel>
           <h2 id="cta-title" className="font-site text-site-mobile-h2 text-site-ink tab:text-site-h1">
@@ -27,7 +27,7 @@ export function Cta() {
         </div>
         <div className="flex flex-col gap-4 tab:flex-row">
           <div className="flex-1 [&>a]:w-full">
-            <SiteButton href={GITHUB} variant="onBlue" external>
+            <SiteButton href={GITHUB} variant="onAccent" external>
               View on GitHub
             </SiteButton>
           </div>

@@ -11,6 +11,7 @@ import {
   suggestScale,
 } from "@app/core/scale";
 import { useState } from "react";
+import { Pill } from "../../components/Pill";
 import { Button } from "../../components/ui/Button";
 
 type Props = {
@@ -78,10 +79,13 @@ export function ReviewPage({ title, protocol, initial, mode, note, onBack, onSta
   return (
     <section className="space-y-5">
       <header className="space-y-1">
-        <button type="button" onClick={onBack} className="text-app-body text-ink-3 hover:text-ink">
-          ← Edit Protocol
-        </button>
-        <h1 className="text-app-title font-semibold">{title}</h1>
+        <div className="flex items-center justify-between gap-3">
+          <Pill>Step 2 of 3 · review</Pill>
+          <button type="button" onClick={onBack} className="text-app-body text-ink-3 hover:text-ink">
+            ← Edit Protocol
+          </button>
+        </div>
+        <h1 className="mt-3 text-site-h4 font-medium">{title}</h1>
         <p className="text-app-body text-ink-2">
           {steps.length} steps · {counts.ok} checked · {counts.flagged} to confirm · {counts.blocked} blocked
         </p>

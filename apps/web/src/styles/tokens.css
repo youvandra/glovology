@@ -35,28 +35,28 @@
   --color-warn: #85520b; /* projector-corrected (AMW video) */
   --color-danger: #b52f25; /* projector-corrected (AMW video) */
 
-  /* Landing (taken from the Framer design "Atomis copy": dark lab-blue system). */
-  --color-site-bg: #04080b;
-  --color-site-panel: #0a131c;
+  /* Landing (taken from the Framer design "Atomis copy": dark system, recoloured from its blue to the lens green). */
+  --color-site-bg: #050a06;
+  --color-site-panel: #0b1b11;
   --color-site-line: #35373a;
-  --color-site-ink: #e6f0fa;
+  --color-site-ink: #e8f8ee;
   --color-site-ink-2: #83888d;
   --color-site-ink-faint: rgb(245 245 245 / 0.5);
-  --color-site-blue: #0060b6;
-  --color-site-blue-ink: rgb(175 199 230 / 0.8);
-  --color-site-eyebrow: #036fd1;
-  --color-site-eyebrow-fill: rgb(7 114 210 / 0.16);
+  --color-site-accent: #078a2e;
+  --color-site-accent-ink: rgb(179 226 201 / 0.8);
+  --color-site-eyebrow: #12c254;
+  --color-site-eyebrow-fill: rgb(22 195 87 / 0.16);
   --color-site-chip: rgb(255 255 255 / 0.08);
   --color-site-button: rgb(255 255 255 / 0.12);
   --color-site-stroke: rgb(255 255 255 / 0.16);
-  --color-site-active: #1a2f47;
+  --color-site-active: #1d442e;
   --color-site-glass: rgb(255 255 255 / 0.25);
   --color-site-glass-ink: #f7fafc;
-  --color-site-icon-fill: rgb(0 96 182 / 0.25);
-  --color-site-card: #e8f0fa;
-  --color-site-card-ink: #0b5cab;
-  --color-site-card-ink-2: #6b7f96;
-  --color-site-card-bar: #2b3a52;
+  --color-site-icon-fill: rgb(14 168 71 / 0.25);
+  --color-site-card: #e9f9f0;
+  --color-site-card-ink: #179f4d;
+  --color-site-card-ink-2: #6e937e;
+  --color-site-card-bar: #2e4f3f;
   --color-site-ok: #12a150;
   --color-site-white: #ffffff;
   --color-site-black: #000000;

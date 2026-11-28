@@ -1,4 +1,4 @@
-// The public landing page, built from the Framer design "Atomis copy" (dark lab-blue system).
+// The public landing page, built from the Framer design "Atomis copy" (dark system in the lens green).
 // Copy lives in content.ts; each section is in sections/.
 
 import { useEffect } from "react";

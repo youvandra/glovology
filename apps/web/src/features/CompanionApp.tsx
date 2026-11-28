@@ -1,7 +1,8 @@
-import { product } from "@app/config/constants";
 import type { Run, RunStep } from "@app/core/runner";
 import { suggestScale } from "@app/core/scale";
 import { useEffect, useRef, useState } from "react";
+import { LensPreview } from "../components/LensPreview";
+import { Wordmark } from "../components/Wordmark";
 import { getLens } from "../glasses/lens";
 import { idleView } from "../glasses/view";
 import { api, type ParseResult } from "../lib/api";
@@ -24,9 +25,13 @@ export function CompanionApp() {
 
   // Before the run the lens says what is happening on the phone; during the run useRun owns it.
   const idleTitle = phase.name === "review" ? phase.title : undefined;
+  const [onGlasses, setOnGlasses] = useState(false);
   useEffect(() => {
     if (phase.name === "run") return;
-    getLens().then((lens) => lens?.draw(idleView(phase.name, idleTitle)).catch(() => undefined));
+    getLens().then((lens) => {
+      setOnGlasses(Boolean(lens));
+      lens?.draw(idleView(phase.name, idleTitle)).catch(() => undefined);
+    });
   }, [phase.name, idleTitle]);
 
   // An unfinished run comes back first. Otherwise `?sample` opens the sample protocol and
@@ -64,40 +69,59 @@ export function CompanionApp() {
     });
   }, []);
 
-  return (
-    <main className="mx-auto min-h-dvh w-full max-w-xl px-4 pb-10">
-      <header className="flex h-14 items-center justify-between">
-        <span className="font-semibold tracking-tight">{product.name}</span>
-        <span className="text-app-label text-ink-3">
-          {phase.name === "setup" ? "Setup" : phase.name === "review" ? "Review" : "Run"}
-        </span>
-      </header>
+  const steps = ["Setup", "Review", "Run"] as const;
+  const current = phase.name === "setup" ? 0 : phase.name === "review" ? 1 : 2;
 
-      {phase.name === "setup" && (
-        <SetupPage
-          onParsed={(title, protocol, result) => setPhase({ name: "review", title, protocol, result })}
-        />
-      )}
-      {phase.name === "review" && (
-        <ReviewPage
-          title={phase.title}
-          protocol={phase.protocol}
-          initial={phase.result.steps}
-          mode={phase.result.mode}
-          note={phase.result.note}
-          onBack={() => setPhase({ name: "setup" })}
-          onStart={(steps, samples) => setPhase({ name: "run", title: phase.title, steps, samples })}
-        />
-      )}
-      {phase.name === "run" && (
-        <RunPage
-          title={phase.title}
-          steps={phase.steps}
-          samples={phase.samples}
-          resume={phase.resume}
-          onDone={() => setPhase({ name: "setup" })}
-        />
-      )}
-    </main>
+  return (
+    <div className="app min-h-dvh">
+      <header className="sticky top-0 z-10 border-b border-line bg-canvas">
+        <div className="mx-auto flex h-16 w-full max-w-xl items-center justify-between gap-4 px-4">
+          <a href="#/about" aria-label="About Glovology">
+            <Wordmark />
+          </a>
+          <ol className="flex" aria-label="Where you are">
+            {steps.map((label, i) => (
+              <li
+                key={label}
+                aria-current={i === current ? "step" : undefined}
+                className={`-ml-px border border-line px-2.5 py-1.5 font-mono text-site-tag uppercase ${
+                  i === current ? "bg-surface text-site-eyebrow" : "text-ink-3"
+                }`}
+              >
+                {label}
+              </li>
+            ))}
+          </ol>
+        </div>
+      </header>
+      <main className="mx-auto w-full max-w-xl space-y-8 px-4 pt-6 pb-10">
+        {phase.name !== "run" && <LensPreview view={idleView(phase.name, idleTitle)} live={onGlasses} />}
+        {phase.name === "setup" && (
+          <SetupPage
+            onParsed={(title, protocol, result) => setPhase({ name: "review", title, protocol, result })}
+          />
+        )}
+        {phase.name === "review" && (
+          <ReviewPage
+            title={phase.title}
+            protocol={phase.protocol}
+            initial={phase.result.steps}
+            mode={phase.result.mode}
+            note={phase.result.note}
+            onBack={() => setPhase({ name: "setup" })}
+            onStart={(steps, samples) => setPhase({ name: "run", title: phase.title, steps, samples })}
+          />
+        )}
+        {phase.name === "run" && (
+          <RunPage
+            title={phase.title}
+            steps={phase.steps}
+            samples={phase.samples}
+            resume={phase.resume}
+            onDone={() => setPhase({ name: "setup" })}
+          />
+        )}
+      </main>
+    </div>
   );
 }

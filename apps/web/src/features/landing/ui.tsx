@@ -1,5 +1,5 @@
 // Building blocks shared by the landing sections, matching the Framer components:
-// the bracket label, the blue eyebrow pill, and the button with its rising fill on hover.
+// the bracket label, the green eyebrow pill, and the button with its rising fill on hover.
 
 import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
@@ -13,9 +13,9 @@ export function BracketLabel({
 }: {
   icon: PhosphorIcon;
   children: ReactNode;
-  tone?: "dark" | "blue";
+  tone?: "dark" | "accent";
 }) {
-  const ink = tone === "blue" ? "text-site-blue-ink" : "text-site-ink-2";
+  const ink = tone === "accent" ? "text-site-accent-ink" : "text-site-ink-2";
   return (
     <span className={`site-brackets inline-flex items-center gap-2 px-2 py-1.5 ${ink}`}>
       <Icon size={24} weight="light" className="opacity-80" aria-hidden />
@@ -24,21 +24,7 @@ export function BracketLabel({
   );
 }
 
-/** The blue pill eyebrow; a blurred copy behind the text gives it the soft glow. */
-export function Pill({ children }: { children: ReactNode }) {
-  return (
-    <span className="inline-flex items-center rounded-pill bg-site-eyebrow-fill px-3 py-2">
-      <span className="relative font-mono text-site-tag font-medium uppercase text-site-eyebrow">
-        <span aria-hidden className="site-glow absolute inset-0">
-          {children}
-        </span>
-        <span className="relative">{children}</span>
-      </span>
-    </span>
-  );
-}
-
-type Variant = "primary" | "secondary" | "onBlue" | "nav";
+type Variant = "primary" | "secondary" | "onAccent" | "nav";
 
 const look: Record<Variant, { box: string; fill: string; text: string; frame: string }> = {
   primary: {
@@ -53,9 +39,9 @@ const look: Record<Variant, { box: string; fill: string; text: string; frame: st
     text: "",
     frame: "border-site-chip",
   },
-  onBlue: {
+  onAccent: {
     box: "bg-site-button text-site-ink border-site-stroke",
-    fill: "bg-site-blue",
+    fill: "bg-site-accent",
     text: "",
     frame: "border-site-chip",
   },

@@ -64,7 +64,7 @@ body {
 .site-card-shadow {
   box-shadow:
     0 0 0 6px rgb(255 255 255 / 0.18),
-    0 24px 48px rgb(0 20 60 / 0.35);
+    0 24px 48px rgb(0 50 20 / 0.35);
 }
 
 /* Process step progress: fills the tab track, then the next step opens. */
@@ -88,4 +88,55 @@ body {
 html[data-site] {
   background: var(--color-site-bg);
   color-scheme: dark;
+}
+
+/*
+ * The companion app wears the landing's dark system: the app tokens point at the site colours
+ * inside .app, so every bg-surface / text-ink-3 / border-line follows without a second palette.
+ * Edges are square like the landing; only the lens keeps its rounded glass.
+ */
+.app {
+  --color-canvas: var(--color-site-bg);
+  --color-surface: var(--color-site-panel);
+  --color-sunken: #08140c;
+  --color-line: var(--color-site-line);
+  --color-ink: var(--color-site-ink);
+  --color-ink-2: #b9c2bc;
+  --color-ink-3: #8d948f;
+  --color-accent: var(--color-site-accent);
+  --color-accent-ink: var(--color-site-white);
+  --color-accent-soft: var(--color-site-active);
+  --color-ok: #3ccf78;
+  --color-warn: #e8b04a;
+  --color-danger: #ff7a6b;
+  --radius-control: 0;
+  --radius-card: 0;
+  --shadow-card: none;
+  background: var(--color-site-bg);
+  color: var(--color-site-ink);
+  font-family: var(--font-site);
+  font-feature-settings: "blwf", "cv03", "cv04", "cv09", "cv11";
+  color-scheme: dark;
+}
+
+.app :focus-visible {
+  outline-color: var(--color-site-eyebrow);
+}
+
+/* G2 draws one font size, about 48 characters across the 576 px lens: scale with the preview. */
+.app-lens-frame {
+  container-type: inline-size;
+}
+
+.app-lens-text {
+  font-size: 3.3cqw;
+}
+
+/* The lens: green light on black glass, framed like the landing's lens visual. */
+.app-lens {
+  border-radius: 1rem;
+  box-shadow:
+    0 0 0 1px var(--color-site-line),
+    0 0 0 6px rgb(255 255 255 / 0.04),
+    0 24px 48px rgb(0 50 20 / 0.35);
 }

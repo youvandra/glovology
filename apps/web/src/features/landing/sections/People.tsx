@@ -7,7 +7,7 @@ export function Builder() {
   return (
     <section
       aria-labelledby="builder-title"
-      className="flex w-full justify-center bg-site-blue px-4 py-16 tab:py-20"
+      className="flex w-full justify-center bg-site-accent px-4 py-16 tab:py-20"
     >
       <div className="flex w-full max-w-site flex-col gap-12">
         <div className="flex flex-col justify-between gap-6 tab:flex-row tab:items-start">
@@ -15,7 +15,7 @@ export function Builder() {
             {builder.title}
           </h2>
           <div className="flex max-w-104 flex-col items-start gap-3 tab:items-end">
-            <p className="text-site-body text-site-blue-ink">{builder.body}</p>
+            <p className="text-site-body text-site-accent-ink">{builder.body}</p>
             <a
               href={GITHUB}
               target="_blank"
@@ -32,14 +32,14 @@ export function Builder() {
           </div>
         </div>
 
-        <div className="flex flex-col border border-site-blue-ink/30 tab:flex-row">
-          <div className="flex min-h-40 flex-col justify-between border-site-blue-ink/30 p-4 tab:w-72 tab:border-r">
-            <BracketLabel icon={UsersThree} tone="blue">
+        <div className="flex flex-col border border-site-accent-ink/30 tab:flex-row">
+          <div className="flex min-h-40 flex-col justify-between border-site-accent-ink/30 p-4 tab:w-72 tab:border-r">
+            <BracketLabel icon={UsersThree} tone="accent">
               {builder.label}
             </BracketLabel>
-            <p className="text-site-small text-site-blue-ink">{builder.caption}</p>
+            <p className="text-site-small text-site-accent-ink">{builder.caption}</p>
           </div>
-          <div className="hidden flex-1 border-l border-site-blue-ink/30 tab:ml-4 tab:block" />
+          <div className="hidden flex-1 border-l border-site-accent-ink/30 tab:ml-4 tab:block" />
           <a
             href={builder.profile}
             target="_blank"
@@ -58,7 +58,7 @@ export function Builder() {
               </span>
             </span>
             <span className="px-2 py-2">
-              <span className="block text-site-body font-semibold text-site-blue">{builder.name}</span>
+              <span className="block text-site-body font-semibold text-site-accent">{builder.name}</span>
               <span className="block font-mono text-site-tag uppercase text-site-eyebrow">
                 {builder.role}
               </span>
@@ -84,7 +84,7 @@ export function Evidence() {
               href={item.href}
               target="_blank"
               rel="noreferrer"
-              className="group flex h-full flex-col bg-site-blue"
+              className="group flex h-full flex-col bg-site-accent"
             >
               <span className="block overflow-hidden px-16 pt-6">
                 <img
