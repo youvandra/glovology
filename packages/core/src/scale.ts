@@ -106,3 +106,17 @@ export function clampSamples(value: number): number {
   if (!Number.isFinite(value)) return 1;
   return Math.min(MAX_SAMPLES, Math.max(1, Math.floor(value)));
 }
+
+/** A 96-well plate is 8 rows of 12; batches lay out in rows of up to 12 the same way. */
+export const PLATE_COLS = 12;
+const PLATE_ROWS = "ABCDEFGH";
+
+/**
+ * Well name in plate order (A1 to H12, row by row) for the item at `index` (0-based), once a batch
+ * is too big to count by eye. null for 12 samples or fewer, where "tube 5" is clear enough.
+ */
+export function wellName(index: number, samples: number): string | null {
+  if (samples <= PLATE_COLS) return null;
+  const row = PLATE_ROWS[Math.floor(index / PLATE_COLS)];
+  return row ? `${row}${(index % PLATE_COLS) + 1}` : null;
+}

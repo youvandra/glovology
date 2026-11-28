@@ -55,7 +55,9 @@ export function CompanionApp() {
         .catch(() => undefined);
     }
     runStore.load().then((saved) => {
-      if (saved) {
+      // A finished run stays on screen after a reload, unless a sample was asked for.
+      const finished = saved?.endedAt != null;
+      if (saved && !(finished && sampleRequest(window.location.search))) {
         setPhase({
           name: "run",
           title: saved.protocolTitle,

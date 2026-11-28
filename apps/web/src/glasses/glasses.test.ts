@@ -167,11 +167,22 @@ describe("lensView with samples", () => {
     for (let i = 1; i <= 4; i++) run = next(run, T0 + i * 1_000).run;
     const view = lensView(run, T0 + 4_000);
     expect(view.header).toBe("STEP 2/2  TUBE 2/4  PCR");
-    expect(view.next).toBe("■□□□  1/4");
+    expect(view.next).toBe("1/4 done  ·  now tube 2");
+    expect(view.plate).toEqual({ total: 4, done: 1 });
     expect(view.footer).toBe("Tap: tube 2 done  ·  Double-tap: undo");
     for (let i = 0; i < 3; i++) run = next(run, T0 + 10_000 + i).run;
     expect(run.current).toBe(1);
     expect(lensView(run, T0 + 20_000).footer).toBe("All 4 tubes done  ·  Tap: next");
-    expect(lensView(run, T0 + 20_000).next).toBe("■■■■  4/4");
+    expect(lensView(run, T0 + 20_000).next).toBe("4/4 done");
+    expect(lensView(run, T0 + 20_000, "source").plate).toBeUndefined();
+  });
+
+  it("names wells in plate order once a batch passes 12", () => {
+    let run = startRun("r1", "PCR", batch, T0, 24);
+    for (let i = 1; i <= 2; i++) run = next(run, T0 + i * 1_000).run;
+    for (let i = 0; i < 13; i++) run = next(run, T0 + 10_000 + i).run;
+    const view = lensView(run, T0 + 20_000);
+    expect(view.header).toBe("STEP 2/2  WELL B1 13/24  PCR");
+    expect(view.footer).toBe("Tap: well B1 done  ·  Double-tap: undo");
   });
 });

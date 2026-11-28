@@ -3,7 +3,7 @@
 
 import { guardStep } from "./guard";
 import { formatClock, type Mark, type Note, type Run, type StepVisit } from "./runner";
-import { mixLines, mixLineText, type StepScale } from "./scale";
+import { mixLines, mixLineText, type StepScale, wellName } from "./scale";
 
 /** What a record is written from: the run's timeline and its approved step texts. */
 export type RunRecord = Pick<Run, "protocolTitle" | "startedAt" | "endedAt" | "visits" | "notes"> & {
@@ -39,13 +39,19 @@ export function marksForVisit(run: Pick<RunRecord, "marks">, visit: StepVisit): 
   );
 }
 
-/** "Tubes 1-8 (12:01:02 to 12:03:40 UTC)" for a visit, or "" if nothing was checked off. */
-export function markSummary(marks: readonly Mark[], scale: StepScale | undefined): string {
+/**
+ * "Tubes 1-8 (12:01:02 to 12:03:40 UTC)" for a visit, "Wells A1-B12 (...)" past 12 samples, or ""
+ * if nothing was checked off.
+ */
+export function markSummary(marks: readonly Mark[], scale: StepScale | undefined, samples = 1): string {
   const first = marks[0];
   const last = marks.at(-1);
   if (!first || !last) return "";
-  const noun = scale === "mix" ? "Reagent" : "Tube";
-  const span = first === last ? `${noun} ${first.item}` : `${noun}s ${first.item}-${last.item}`;
+  const wells = scale === "each" && wellName(0, samples) !== null;
+  const noun = scale === "mix" ? "Reagent" : wells ? "Well" : "Tube";
+  const name = (item: number) => (wells ? (wellName(item - 1, samples) ?? String(item)) : String(item));
+  const span =
+    first === last ? `${noun} ${name(first.item)}` : `${noun}s ${name(first.item)}-${name(last.item)}`;
   return `${span} (${clock(first.at)} to ${clock(last.at)} UTC)`;
 }
 
@@ -96,7 +102,7 @@ export function runRecordText(run: RunRecord): string {
     const step = run.steps[visit.stepIndex];
     const spent = visit.leftAt === null ? "" : ` (${formatClock(visit.leftAt - visit.enteredAt)})`;
     lines.push(`${utc(visit.enteredAt)}  Step ${visit.stepIndex + 1}${spent}: ${step?.text ?? ""}`);
-    const marks = markSummary(marksForVisit(run, visit), step?.scale);
+    const marks = markSummary(marksForVisit(run, visit), step?.scale, run.samples ?? 1);
     if (marks) lines.push(`    ${marks}`);
     for (const take of takesForVisit(run, visit)) lines.push(`    ${take}`);
     for (const note of notesForVisit(run, visit)) lines.push(`    Note: ${note.text}`);

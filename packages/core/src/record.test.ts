@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { guardProtocol } from "./guard";
-import { notesForVisit, runRecordText } from "./record";
+import { markSummary, notesForVisit, runRecordText } from "./record";
 import { addNote, endRun, next, startRun } from "./runner";
 
 const protocol = "Add 200 µL buffer. Incubate for 5 min.";
@@ -73,5 +73,11 @@ describe("timer takes", () => {
     });
     expect(text).toMatch(/Step 2[^\n]*\n {4}5 min timer taken by Rina P\. \(00:02:00 UTC\)/);
     expect(text.match(/taken by/g)).toHaveLength(1);
+  });
+
+  it("names wells instead of tube numbers past 12 samples", () => {
+    const at = (item: number) => ({ stepIndex: 0, item, at: item * 1000 });
+    expect(markSummary([at(1), at(14)], "each", 24)).toBe("Wells A1-B2 (00:00:01 to 00:00:14 UTC)");
+    expect(markSummary([at(1), at(8)], "each", 8)).toBe("Tubes 1-8 (00:00:01 to 00:00:08 UTC)");
   });
 });

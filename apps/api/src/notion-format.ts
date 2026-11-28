@@ -74,7 +74,7 @@ export function runLogPlan(run: RunRecord): RunLogPlan {
   const header = ["#", "Step", "Started (UTC)", "Ended (UTC)", "Time", "Notes"];
   const rows = run.visits.map((visit) => {
     const step = run.steps[visit.stepIndex];
-    const marks = markSummary(marksForVisit(run, visit), step?.scale);
+    const marks = markSummary(marksForVisit(run, visit), step?.scale, run.samples ?? 1);
     const notes = [marks, ...takesForVisit(run, visit), ...notesForVisit(run, visit).map((n) => n.text)]
       .filter(Boolean)
       .join("; ");

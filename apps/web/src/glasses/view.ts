@@ -10,7 +10,8 @@ import {
   stepScale,
   type Timer,
 } from "@app/core/runner";
-import { type MixLine, mixFactor, mixLines } from "@app/core/scale";
+import { type MixLine, mixFactor, mixLines, wellName } from "@app/core/scale";
+import type { Plate } from "./plate";
 
 export type LensView = {
   header: string;
@@ -18,6 +19,8 @@ export type LensView = {
   /** Dim line under the step: what comes next, so the scientist can reach for it. */
   next: string;
   footer: string;
+  /** Tube or well map beside the step, on "each tube" steps only. */
+  plate?: Plate;
 };
 
 /** The next step is a preview, so it gets one short line. */
@@ -34,6 +37,7 @@ export function lensText(text: string): string {
 
 function forLens(view: LensView): LensView {
   return {
+    ...view,
     header: lensText(view.header),
     body: lensText(view.body),
     next: lensText(view.next),
@@ -104,10 +108,11 @@ function rawLensView(run: Run, now: number, mode: LensMode): LensView {
     upcoming = `Double-tap to undo (${left}s)`;
   }
 
-  return { header, body, next: upcoming, footer: footerFor(run, now, checklist) };
+  const view: LensView = { header, body, next: upcoming, footer: footerFor(run, now, checklist) };
+  return checklist?.plate && mode === "step" ? { ...view, plate: checklist.plate } : view;
 }
 
-type Checklist = { tag: string; body?: string; next: string; hint: string };
+type Checklist = { tag: string; body?: string; next: string; hint: string; plate?: Plate };
 
 /**
  * A step checked off item by item. "each": one tap per tube, boxes show the gap before it is made.
@@ -121,13 +126,13 @@ function checklistFor(run: Run): Checklist | null {
   const done = marksDone(run, run.current);
   const at = Math.min(done + 1, total);
   if (scale === "each") {
+    const well = wellName(done, total);
+    const item = well ? `well ${well}` : `tube ${done + 1}`;
     return {
-      tag: `  TUBE ${at}/${total}`,
-      next: boxLine(done, total),
-      hint:
-        done < total
-          ? `Tap: tube ${done + 1} done  ·  Double-tap: undo`
-          : `All ${total} tubes done  ·  Tap: next`,
+      tag: well && done < total ? `  WELL ${well} ${at}/${total}` : `  TUBE ${at}/${total}`,
+      next: `${done}/${total} done${done < total ? `  ·  now ${item}` : ""}`,
+      hint: done < total ? `Tap: ${item} done  ·  Double-tap: undo` : `All ${total} tubes done  ·  Tap: next`,
+      plate: { total, done },
     };
   }
   const step = run.steps[run.current];
