@@ -1,5 +1,6 @@
 // HTTP routes. Secrets stay here; the glasses page and the phone page only call these.
 
+import { timingSafeEqual } from "node:crypto";
 import { labelSeconds } from "@app/core/alert";
 import { canStart, guardProtocol } from "@app/core/guard";
 import {
@@ -30,7 +31,21 @@ type Deps = {
   board: Pick<TimerBoard, "start" | "forRun" | "take">;
   answerPress: (callbackId: string, text: string) => Promise<void>;
   telegram: { chatId: string | undefined; webhookSecret: string | undefined; ready: boolean };
+  /** The lab's join code; undefined keeps the Telegram and Notion routes closed. */
+  labCode: string | undefined;
 };
+
+/** Routes that post into the lab's Telegram group or touch its Notion. */
+const LAB_ONLY = ["/api/alert", "/api/timers", "/api/notion/"];
+const MIN_LAB_CODE = 8;
+
+/** Constant-time match, so the code cannot be guessed a character at a time. */
+export function labCodeMatches(expected: string | undefined, given: string | undefined): boolean {
+  if (!expected || expected.length < MIN_LAB_CODE || !given) return false;
+  const a = Buffer.from(expected);
+  const b = Buffer.from(given.trim());
+  return a.length === b.length && timingSafeEqual(a, b);
+}
 
 export function defaultDeps(): Deps {
   const board = new TimerBoard(telegram, env.timerStore);
@@ -47,6 +62,7 @@ export function defaultDeps(): Deps {
       webhookSecret: env.telegram.webhookSecret,
       ready: Boolean(env.telegram.token && env.telegram.chatId),
     },
+    labCode: env.labCode,
   };
 }
 
@@ -75,7 +91,10 @@ export function createApp(deps: Deps = defaultDeps(), limits = new Limits(), now
 
   // The packaged app runs from the Even host, whose origin varies; no cookies are used, so any
   // origin may call and the caps below carry the protection.
-  app.use("/api/*", cors({ origin: "*", allowMethods: ["GET", "POST"], allowHeaders: ["content-type"] }));
+  app.use(
+    "/api/*",
+    cors({ origin: "*", allowMethods: ["GET", "POST"], allowHeaders: ["content-type", "x-lab-code"] }),
+  );
   app.use(
     "/api/*",
     bodyLimit({ maxSize: 200 * 1024, onError: (c) => c.json({ error: "That request is too large." }, 413) }),
@@ -89,6 +108,19 @@ export function createApp(deps: Deps = defaultDeps(), limits = new Limits(), now
       !limits.allowClient(clientOf(c.req.header("x-real-ip")), now())
     ) {
       return c.json({ error: "Too many requests. Wait a minute and try again." }, 429);
+    }
+    await nextHandler();
+  });
+
+  // Telegram and Notion belong to one lab: only its phones, which know the join code, may use them.
+  // Reading who took a timer stays open (a run id is unguessable and the answer is only a name).
+  app.use("/api/*", async (c, nextHandler) => {
+    const guarded = c.req.method === "POST" && LAB_ONLY.some((p) => c.req.path.startsWith(p));
+    if (guarded && !labCodeMatches(deps.labCode, c.req.header("x-lab-code"))) {
+      const error = deps.labCode
+        ? "Enter the lab code in Setup to use Telegram and Notion."
+        : "The server has no lab code set, so Telegram and Notion are off.";
+      return c.json({ error }, 403);
     }
     await nextHandler();
   });

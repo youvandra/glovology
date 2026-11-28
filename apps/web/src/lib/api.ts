@@ -5,6 +5,7 @@ import { canStart, type GuardedStep, guardProtocol } from "@app/core/guard";
 import { splitProtocol } from "@app/core/parse";
 import type { Run } from "@app/core/runner";
 import { env } from "./env";
+import { readLabCode } from "./lab-code";
 
 export class ApiError extends Error {}
 /** The server could not be reached at all (no answer, as opposed to an error answer). */
@@ -25,7 +26,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (noServer) throw new OfflineError("This build has no Glovology server, so Notion and Telegram are off.");
   let res: Response;
   try {
-    res = await fetch(`${env.VITE_API_URL}${path}`, init);
+    const code = readLabCode();
+    const headers = new Headers(init?.headers);
+    if (code) headers.set("x-lab-code", code);
+    res = await fetch(`${env.VITE_API_URL}${path}`, { ...init, headers });
   } catch {
     throw new OfflineError("The Glovology server cannot be reached.");
   }

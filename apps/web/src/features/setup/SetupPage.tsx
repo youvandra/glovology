@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Pill } from "../../components/Pill";
 import { Button } from "../../components/ui/Button";
 import { api, type ParseResult } from "../../lib/api";
+import { readLabCode, saveLabCode } from "../../lib/lab-code";
 import { SAMPLE_PROTOCOL } from "./sample";
 
 type Props = {
@@ -15,6 +16,8 @@ export function SetupPage({ onParsed }: Props) {
   const [link, setLink] = useState("");
   const [busy, setBusy] = useState<"import" | "check" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [labCode, setLabCode] = useState(readLabCode);
+  const [labSaved, setLabSaved] = useState(() => readLabCode() !== "");
 
   async function importNotion() {
     setBusy("import");
@@ -51,6 +54,41 @@ export function SetupPage({ onParsed }: Props) {
           Bring in the protocol before you glove up. Every number on the lens will be checked against it.
         </p>
       </header>
+
+      <div className="space-y-2">
+        <div className="flex items-baseline justify-between">
+          <label htmlFor="lab-code" className="font-mono text-site-tag uppercase text-ink-3">
+            Lab Code
+          </label>
+          <span className="text-app-label text-ink-3">
+            {labSaved ? "Saved on this phone" : "Needed for Notion and Telegram"}
+          </span>
+        </div>
+        <div className="flex gap-2">
+          <input
+            id="lab-code"
+            type="password"
+            autoComplete="off"
+            value={labCode}
+            onChange={(e) => {
+              setLabCode(e.target.value);
+              setLabSaved(false);
+            }}
+            placeholder="From whoever set up the lab"
+            className="h-11 min-w-0 flex-1 rounded-control border border-line bg-surface px-3 text-app-body"
+          />
+          <Button
+            variant="quiet"
+            onClick={() => {
+              saveLabCode(labCode);
+              setLabSaved(labCode.trim() !== "");
+            }}
+            disabled={labSaved}
+          >
+            Save
+          </Button>
+        </div>
+      </div>
 
       <div className="space-y-2">
         <label htmlFor="notion" className="font-mono text-site-tag uppercase text-ink-3">

@@ -1,7 +1,7 @@
 import { guardProtocol } from "@app/core/guard";
 import { endRun, next, startRun } from "@app/core/runner";
 import { describe, expect, it, vi } from "vitest";
-import { createApp } from "./app";
+import { createApp, labCodeMatches } from "./app";
 import { Limits } from "./limits";
 import { LlmUnavailable } from "./llm";
 import { blocksToText, NOTION_BATCH, notionId, runLogPlan } from "./notion-format";
@@ -18,6 +18,7 @@ function base() {
     ),
     answerPress: vi.fn(async () => {}),
     telegram: { chatId: "-100", webhookSecret: "s3cret", ready: true },
+    labCode: LAB,
   };
 }
 
@@ -34,11 +35,13 @@ function appWith(reply: string | Error) {
   });
 }
 
-const post = (app: ReturnType<typeof createApp>, path: string, body: unknown) =>
+const LAB = "bench-code-42";
+
+const post = (app: ReturnType<typeof createApp>, path: string, body: unknown, code: string | null = LAB) =>
   app.request(path, {
     method: "POST",
     body: JSON.stringify(body),
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...(code ? { "x-lab-code": code } : {}) },
   });
 
 const ALERT = {
@@ -450,5 +453,34 @@ describe("timer store", () => {
     const late = new TimerBoard(messenger, path, fake);
     late.load();
     expect(late.forRun("run-12345678")).toMatchObject([{ done: true }]);
+  });
+});
+
+describe("lab code", () => {
+  const app = () =>
+    createApp({
+      ...base(),
+      complete: vi.fn(async () => "{}"),
+      readProtocol: vi.fn(),
+      writeRunLog: vi.fn(),
+      sendAlert: vi.fn(async () => {}),
+    });
+
+  it("refuses Telegram and Notion routes without the right code", async () => {
+    for (const path of ["/api/alert", "/api/timers", "/api/notion/protocol", "/api/notion/run-log"]) {
+      expect((await post(app(), path, ALERT, null)).status).toBe(403);
+      expect((await post(app(), path, ALERT, "wrong-code-99")).status).toBe(403);
+    }
+    expect((await post(app(), "/api/alert", ALERT)).status).toBe(200);
+  });
+
+  it("keeps parsing open for the sample run", async () => {
+    expect((await post(app(), "/api/parse", { text: PROTOCOL }, null)).status).toBe(200);
+  });
+
+  it("stays closed when the server has no code or a short one", () => {
+    expect(labCodeMatches(undefined, "anything")).toBe(false);
+    expect(labCodeMatches("short", "short")).toBe(false);
+    expect(labCodeMatches(LAB, ` ${LAB} `)).toBe(true);
   });
 });

@@ -137,6 +137,7 @@ export function RunPage({ title, steps, samples, resume, onDone }: Props) {
           <p className="mt-3 text-app-label text-ink-3">
             Telegram: {outbox.filter((o) => o.ok).length} sent
             {outbox.some((o) => !o.ok) ? `, ${outbox.filter((o) => !o.ok).length} failed` : ""}
+            {outbox.findLast((o) => !o.ok)?.error ? ` (${outbox.findLast((o) => !o.ok)?.error})` : ""}
           </p>
         )}
       </div>

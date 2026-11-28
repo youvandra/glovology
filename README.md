@@ -79,6 +79,10 @@ npx evenhub-simulator "http://localhost:5191/?sample=run" --automation-port 9898
 Without a model key the protocol is split line by line, with the same guard. `?sample` opens
 the built-in sample protocol in review; `?sample=run` starts it straight away.
 
+Telegram and Notion belong to one lab, so the server takes calls to them only with the lab's
+code: set `LAB_CODE` (8 characters or more) on the server and enter it once under Lab Code in
+Setup on each phone. Splitting and checking a protocol needs no code.
+
 For the I've Got It button, set `TELEGRAM_WEBHOOK_SECRET` (any random string) and point the bot
 at the server once: `npm run telegram:webhook -- https://your.domain`. Without Telegram the phone
 sends plain alerts itself.

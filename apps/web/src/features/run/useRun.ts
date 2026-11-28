@@ -42,7 +42,7 @@ function alertOf(r: Run, t: Run["timers"][number]): Omit<TimerAlert, "kind"> {
   };
 }
 
-export type Outbox = { at: number; text: string; ok: boolean };
+export type Outbox = { at: number; text: string; ok: boolean; error?: string };
 
 /** Starts a new run from approved steps, or picks up `resume` where it was left. */
 export function useRun(title: string, steps: RunStep[], samples: number, resume?: Run) {
@@ -124,7 +124,9 @@ export function useRun(title: string, steps: RunStep[], samples: number, resume?
           api
             .alert(alert)
             .then(() => setOutbox((o) => [...o, { at: Date.now(), text, ok: true }]))
-            .catch(() => setOutbox((o) => [...o, { at: Date.now(), text, ok: false }]));
+            .catch((e: Error) =>
+              setOutbox((o) => [...o, { at: Date.now(), text, ok: false, error: e.message }]),
+            );
         }
         if (effect.type === "run_ended") saveLog(effect.run);
       }
@@ -201,7 +203,7 @@ export function useRun(title: string, steps: RunStep[], samples: number, resume?
           const failed = list.find((t) => t.failed !== null && !reported.current.has(t.timerKey));
           if (failed) {
             reported.current.add(failed.timerKey);
-            setOutbox((o) => [...o, { at: Date.now(), text: failed.failed ?? "", ok: false }]);
+            setOutbox((o) => [...o, { at: Date.now(), text: "", ok: false, error: failed.failed ?? "" }]);
           }
         })
         .catch(() => {});
