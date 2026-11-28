@@ -1,9 +1,7 @@
 /*
  * Design tokens: the only place colours, type, radius, shadow and motion are defined.
- * Copy to apps/web/src/styles/tokens.css, then replace the values marked REBRAND
- * after the reference pass (03-frontend.md §3). Components use the Tailwind
- * utilities these generate (bg-surface, text-ink-2, rounded-card, ...), never the
- * default palette.
+ * Components use the Tailwind utilities these generate (bg-surface, text-ink-2,
+ * rounded-card, ...), never the default palette.
  */
 @import "tailwindcss";
 
@@ -32,8 +30,8 @@
 
   /* State colours mean state only. */
   --color-ok: #137a3f;
-  --color-warn: #85520b; /* projector-corrected (AMW video) */
-  --color-danger: #b52f25; /* projector-corrected (AMW video) */
+  --color-warn: #85520b;
+  --color-danger: #b52f25;
 
   /* Landing (taken from the Framer design "Atomis copy": dark system, recoloured from its blue to the lens green). */
   --color-site-bg: #050a06;
@@ -63,12 +61,12 @@
 
   /* Type: one interface sans, one display face, one mono. */
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Instrument Serif", ui-serif, Georgia, serif; /* REBRAND or remove */
+  --font-display: "Instrument Serif", ui-serif, Georgia, serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
   --font-site: "Manrope", ui-sans-serif, system-ui, sans-serif;
   --font-wordmark: "Headland One", ui-serif, Georgia, serif;
 
-  /* Scale measured off withnakama.com at 1440 (memory: landing-section-scale). */
+  /* Marketing type scale. */
   --text-eyebrow: 0.75rem;
   --text-eyebrow--letter-spacing: 0.14em;
   --text-body: 1rem;
@@ -114,7 +112,7 @@
   --container-site: 73.75rem; /* 1180px content column */
   --container-site-text: 40.25rem; /* 644px hero text column */
 
-  /* App scale (measured on app.morpho.org): dense UI is smaller than marketing. */
+  /* App scale: dense UI is smaller than marketing. */
   --text-app-label: 0.6875rem; /* 11px */
   --text-app-body: 0.8125rem; /* 13px */
   --text-app-body--line-height: 1.45;
@@ -131,7 +129,7 @@
   --shadow-card: 0 1px 2px rgb(22 20 15 / 0.06), 0 4px 16px rgb(22 20 15 / 0.06);
   --shadow-pop: 0 2px 4px rgb(22 20 15 / 0.08), 0 12px 32px rgb(22 20 15 / 0.12);
 
-  /* Motion (04-motion.md §3). Two UI eases and one exit; never add a fourth. */
+  /* Motion: two UI eases and one exit. */
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   --ease-exit: cubic-bezier(0.3, 0, 0.8, 0.15); /* Material 3 emphasized accelerate */

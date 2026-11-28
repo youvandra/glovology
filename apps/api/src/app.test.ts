@@ -392,6 +392,22 @@ describe("server-held timers and the Telegram button", () => {
     });
   });
 
+  it("reports a failed Telegram send so the phone can alert instead", async () => {
+    const { app, send, runNext } = setup();
+    send.mockRejectedValueOnce(new Error("Telegram answered 403."));
+    await post(app, "/api/timers", HELD);
+    await runNext();
+    const list = (await (await app.request("/api/timers/run-12345678")).json()) as {
+      timers: { failed: string | null }[];
+    };
+    expect(list.timers[0]?.failed).toBe("Telegram answered 403.");
+  });
+
+  it("does not count Telegram's webhook calls against the per-client limit", async () => {
+    const { app } = setup();
+    for (let i = 0; i < 40; i += 1) expect((await webhook(app, { update_id: i })).status).toBe(200);
+  });
+
   it("answers 503 when Telegram is not connected", async () => {
     const app = createApp({
       ...base(),

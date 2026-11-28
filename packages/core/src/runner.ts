@@ -20,6 +20,8 @@ export type Timer = {
   done: boolean;
   /** Set when a teammate pressed "I've Got It" on the Telegram alert. */
   takenBy?: Taker;
+  /** The server holds this timer and sends its Telegram alerts; the phone stays quiet for it. */
+  held?: boolean;
 };
 
 export type Note = {
@@ -159,10 +161,13 @@ export function startTimers(run: Run, now: number): Result {
   if (run.endedAt !== null) return same(run);
   const step = run.steps[run.current];
   if (!step) return same(run);
-  const running = new Set(run.timers.filter((t) => !t.done).map((t) => t.id));
+  // A slot is the step's i-th timer; a slot already running is not started twice. A finished
+  // slot may run again (a second spin), under a new id so alerts and takers never mix them up.
+  const slot = (t: Timer) => t.id.split(":").slice(0, 2).join(":");
+  const running = new Set(run.timers.filter((t) => !t.done).map(slot));
   const added: Timer[] = step.timers
     .map((t, i) => ({
-      id: `${run.current}:${i}`,
+      id: `${run.current}:${i}:${run.timers.length + i}`,
       stepIndex: run.current,
       label: t.label,
       startedAt: now,
@@ -170,7 +175,7 @@ export function startTimers(run: Run, now: number): Result {
       warned: t.seconds * 1000 <= WARN_BEFORE_MS,
       done: false,
     }))
-    .filter((t) => !running.has(t.id));
+    .filter((t) => !running.has(slot(t)));
   return same({ ...run, timers: [...run.timers, ...added] });
 }
 
@@ -233,6 +238,17 @@ export function markTaken(run: Run, timerId: string, taker: Taker): Run {
     if (t.id !== timerId || t.takenBy) return t;
     changed = true;
     return { ...t, takenBy: taker };
+  });
+  return changed ? { ...run, timers } : run;
+}
+
+/** Marks whether the server holds a timer's alerts. Unknown ids change nothing. */
+export function setHeld(run: Run, timerId: string, held: boolean): Run {
+  let changed = false;
+  const timers = run.timers.map((t) => {
+    if (t.id !== timerId || Boolean(t.held) === held) return t;
+    changed = true;
+    return { ...t, held };
   });
   return changed ? { ...run, timers } : run;
 }

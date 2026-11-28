@@ -6,6 +6,13 @@ import { Button } from "../../components/ui/Button";
 import { runStore } from "./store";
 import { useRun } from "./useRun";
 
+/** Who took each timer from Telegram, as the phone learned it, for the copied record. */
+function takesOf(run: Run) {
+  return run.timers.flatMap((t) =>
+    t.takenBy ? [{ stepIndex: t.stepIndex, label: t.label, name: t.takenBy.name, at: t.takenBy.at }] : [],
+  );
+}
+
 type Props = { title: string; steps: RunStep[]; samples: number; resume?: Run; onDone: () => void };
 
 // The phone during a run: a mirror of the lens, the same controls as the ring, and the record
@@ -29,7 +36,7 @@ export function RunPage({ title, steps, samples, resume, onDone }: Props) {
   const [copied, setCopied] = useState(false);
   const copyRecord = () => {
     navigator.clipboard
-      .writeText(runRecordText(run))
+      .writeText(runRecordText({ ...run, takes: takesOf(run) }))
       .then(() => setCopied(true))
       .catch(() => setCopied(false));
   };

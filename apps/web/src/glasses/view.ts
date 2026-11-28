@@ -62,7 +62,7 @@ export function idleView(phase: "setup" | "review", title?: string): LensView {
   };
 }
 
-export type LensMode = "step" | "source" | "listening" | "hidden";
+export type LensMode = "step" | "source" | "hidden";
 
 export function lensView(run: Run, now: number, mode: LensMode = "step"): LensView {
   return forLens(rawLensView(run, now, mode));
@@ -98,7 +98,6 @@ function rawLensView(run: Run, now: number, mode: LensMode): LensView {
   let upcoming = checklist?.next ?? nextLine(run);
   if (mode !== "step") upcoming = "";
   if (mode === "source") body = `Protocol says:\n${step.source}`;
-  if (mode === "listening") body = "Listening… release to save the note";
   else if (undoOpen) {
     const left = Math.ceil((lastNote.undoUntil - now) / 1000);
     body = `${stepBody}\nNoted: ${lastNote.text}`;

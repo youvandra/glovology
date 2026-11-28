@@ -22,10 +22,13 @@ export type HeldTimer = {
   /** Telegram message ids sent for this timer, so a take can update them. */
   messages: { messageId: number; kind: TimerAlert["kind"] }[];
   taker: Taker | null;
+  /** Why the last Telegram send failed, or null; the phone then sends the alerts itself. */
+  failed?: string | null;
 };
 
 /** What the phone and the run log see of a held timer. */
 export type TimerStatus = Pick<HeldTimer, "timerKey" | "startedAt" | "endsAt" | "done" | "taker"> & {
+  failed: string | null;
   stepNumber: number;
   label: string;
 };
@@ -160,9 +163,13 @@ export class TimerBoard {
     try {
       const sent = await this.messenger.send(text, timer.taker ? null : timer.id);
       timer.messages.push({ messageId: sent.messageId, kind });
+      timer.failed = null;
       this.save();
     } catch (err) {
-      console.error(`Timer ${timer.id} alert failed:`, err instanceof Error ? err.message : err);
+      const message = err instanceof Error ? err.message : String(err);
+      console.error(`Timer ${timer.id} alert failed:`, message);
+      timer.failed = message;
+      this.save();
     }
   }
 
@@ -193,5 +200,6 @@ function status(t: HeldTimer): TimerStatus {
     endsAt: t.endsAt,
     done: t.done,
     taker: t.taker,
+    failed: t.failed ?? null,
   };
 }

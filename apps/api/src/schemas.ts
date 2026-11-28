@@ -37,7 +37,7 @@ export const timerAlertSchema = z.object({
 /** A timer the server holds: the alert fields plus which run and runner timer it belongs to. */
 export const heldTimerSchema = timerAlertSchema.omit({ kind: true }).extend({
   runId: z.string().regex(/^[A-Za-z0-9-]{8,100}$/, "That run id is not valid."),
-  timerKey: z.string().regex(/^\d{1,3}:\d{1,2}$/, "That timer id is not valid."),
+  timerKey: z.string().regex(/^\d{1,3}:\d{1,2}(:\d{1,4})?$/, "That timer id is not valid."),
 });
 
 // A step carries only how it repeats; master-mix totals are recomputed on the server.

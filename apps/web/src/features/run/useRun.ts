@@ -12,6 +12,7 @@ import {
   type Result,
   type Run,
   type RunStep,
+  setHeld,
   startRun,
   startTimers,
   tick,
@@ -88,12 +89,13 @@ export function useRun(title: string, steps: RunStep[], samples: number, resume?
   }, [resume, saveLog]);
 
   // Timers the server holds send their own alerts; the phone sends only for the rest (no server,
-  // Telegram off, or the hand-over failed). Kept in a ref: a reload asks the server again.
-  const held = useRef(new Set<string>());
-  const [heldCount, setHeldCount] = useState(0);
-  const markHeld = useCallback((id: string) => {
-    held.current.add(id);
-    setHeldCount(held.current.size);
+  // Telegram off, the hand-over failed, or the server reports a failed send). The held flag is
+  // part of the stored run, so a reload never sends an alert the server already sends.
+  const update = useCallback((fn: (r: Run) => Run) => {
+    const next = fn(runRef.current);
+    if (next === runRef.current) return;
+    runRef.current = next;
+    setRun(next);
   }, []);
   const holdNew = useCallback(
     (before: Run, after: Run) => {
@@ -102,20 +104,17 @@ export function useRun(title: string, steps: RunStep[], samples: number, resume?
         if (known.has(t.id) || t.done) continue;
         api
           .holdTimer({ ...alertOf(after, t), runId: after.id, timerKey: t.id })
-          .then(() => markHeld(t.id))
+          .then(() => update((r) => setHeld(r, t.id, true)))
           .catch(() => {});
       }
     },
-    [markHeld],
+    [update],
   );
 
   const handleEffects = useCallback(
     (effects: Effect[]) => {
       for (const effect of effects) {
-        if (
-          (effect.type === "timer_warning" || effect.type === "timer_done") &&
-          !held.current.has(effect.timer.id)
-        ) {
+        if ((effect.type === "timer_warning" || effect.type === "timer_done") && !effect.timer.held) {
           const r = runRef.current;
           const alert: TimerAlert = {
             kind: effect.type === "timer_warning" ? "warning" : "done",
@@ -178,6 +177,7 @@ export function useRun(title: string, steps: RunStep[], samples: number, resume?
 
   // Who took a timer from Telegram. Polls only while a timer is running or just finished, and
   // learns after a reload which timers the server already holds.
+  const reported = useRef(new Set<string>());
   const timerCount = run.timers.length;
   const pollUntil = Math.max(0, ...run.timers.map((t) => t.endsAt)) + 120_000;
   const polling = timerCount > 0 && now < pollUntil;
@@ -189,14 +189,19 @@ export function useRun(title: string, steps: RunStep[], samples: number, resume?
         .heldTimers(runRef.current.id)
         .then((list) => {
           if (stopped) return;
-          let r = runRef.current;
-          for (const t of list) {
-            markHeld(t.timerKey);
-            if (t.taker) r = markTaken(r, t.timerKey, t.taker);
-          }
-          if (r !== runRef.current) {
-            runRef.current = r;
-            setRun(r);
+          update((start) => {
+            let r = start;
+            for (const t of list) {
+              // A send the server could not make falls back to the phone for what is left.
+              r = setHeld(r, t.timerKey, t.failed === null);
+              if (t.taker) r = markTaken(r, t.timerKey, t.taker);
+            }
+            return r;
+          });
+          const failed = list.find((t) => t.failed !== null && !reported.current.has(t.timerKey));
+          if (failed) {
+            reported.current.add(failed.timerKey);
+            setOutbox((o) => [...o, { at: Date.now(), text: failed.failed ?? "", ok: false }]);
           }
         })
         .catch(() => {});
@@ -207,7 +212,7 @@ export function useRun(title: string, steps: RunStep[], samples: number, resume?
       stopped = true;
       clearInterval(id);
     };
-  }, [polling, markHeld]);
+  }, [polling, update]);
 
   // Glasses.
   useEffect(() => {
@@ -286,7 +291,7 @@ export function useRun(title: string, steps: RunStep[], samples: number, resume?
     headDown,
     onGlasses,
     outbox,
-    heldCount,
+    heldCount: run.timers.filter((t) => t.held).length,
     logUrl,
     logError,
     saving,

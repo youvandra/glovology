@@ -65,4 +65,10 @@ export const api = {
 };
 
 export type HeldTimerRequest = Omit<TimerAlert, "kind"> & { runId: string; timerKey: string };
-export type HeldTimer = { timerKey: string; endsAt: number; done: boolean; taker: Taker | null };
+export type HeldTimer = {
+  timerKey: string;
+  endsAt: number;
+  done: boolean;
+  taker: Taker | null;
+  failed: string | null;
+};

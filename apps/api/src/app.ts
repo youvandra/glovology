@@ -81,7 +81,13 @@ export function createApp(deps: Deps = defaultDeps(), limits = new Limits(), now
     bodyLimit({ maxSize: 200 * 1024, onError: (c) => c.json({ error: "That request is too large." }, 413) }),
   );
   app.use("/api/*", async (c, nextHandler) => {
-    if (c.req.method === "POST" && !limits.allowClient(clientOf(c.req.header("x-real-ip")), now())) {
+    // Telegram's webhook carries its own secret and comes from Telegram's few shared addresses.
+    const webhook = c.req.path === "/api/telegram/webhook";
+    if (
+      c.req.method === "POST" &&
+      !webhook &&
+      !limits.allowClient(clientOf(c.req.header("x-real-ip")), now())
+    ) {
       return c.json({ error: "Too many requests. Wait a minute and try again." }, 429);
     }
     await nextHandler();

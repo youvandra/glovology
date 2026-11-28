@@ -1,5 +1,5 @@
 import { guardProtocol } from "@app/core/guard";
-import { addNote, endRun, markTaken, next, startRun, startTimers, tick } from "@app/core/runner";
+import { addNote, endRun, markTaken, next, setHeld, startRun, startTimers, tick } from "@app/core/runner";
 import { OsEventTypeList, Sys_ItemEvent, Text_ItemEvent } from "@evenrealities/even_hub_sdk";
 import { describe, expect, it } from "vitest";
 import { toAction } from "./input";
@@ -60,6 +60,21 @@ describe("lensView", () => {
     expect(lensView(run, T0 + 18_000).footer).toBe("5 min 4:42");
     run = tick(run, T0 + 300_000, T0).run;
     expect(lensView(run, T0 + 301_000).footer).toBe("5 min DONE");
+  });
+
+  it("starts a finished timer again under a new id, and never twice while running", () => {
+    let run = startTimers(next(startRun("r", "Miniprep", steps, T0), T0).run, T0).run;
+    expect(startTimers(run, T0 + 1_000).run.timers).toHaveLength(1);
+    const first = run.timers[0]?.id;
+    run = setHeld(run, first ?? "", true);
+    run = tick(run, T0 + 300_000, T0).run;
+    run = startTimers(run, T0 + 310_000).run;
+    expect(run.timers).toHaveLength(2);
+    expect(run.timers[1]?.id).not.toBe(first);
+    expect(run.timers[1]?.held).toBeUndefined();
+    // The restarted timer is not held, so its alerts come from the phone.
+    const effects = tick(run, T0 + 610_000, T0 + 310_000).effects;
+    expect(effects.some((e) => e.type === "timer_done" && !e.timer.held)).toBe(true);
   });
 
   it("names the teammate who took the timer from Telegram, first taker kept", () => {
