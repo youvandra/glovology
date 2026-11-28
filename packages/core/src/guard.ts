@@ -9,6 +9,7 @@ import {
   extractQuantities,
   numberKey,
   type Quantity,
+  rangeEnds,
   sameQuantity,
   wordsToDigits,
 } from "./quantities";
@@ -94,14 +95,14 @@ const RANGES: Record<string, (q: Quantity) => { value: number; range: Range } | 
 function scaled(q: Quantity, factors: Record<string, number>, range: Range) {
   const factor = factors[q.unit];
   if (factor === undefined) return null;
-  const ends = q.value.split("-").map(Number.parseFloat);
+  const ends = rangeEnds(q.value).map(Number.parseFloat);
   const value = Math.max(...ends) * factor;
   return Number.isFinite(value) ? { value, range } : null;
 }
 
 function rangeIssue(q: Quantity): Issue | null {
   if (q.kind === "concentration" && q.unit === "%") {
-    const v = Math.max(...q.value.split("-").map(Number.parseFloat));
+    const v = Math.max(...rangeEnds(q.value).map(Number.parseFloat));
     return v > 100 ? { code: "out_of_range", message: `${q.raw} is above 100%.`, raw: q.raw } : null;
   }
   const check = RANGES[q.kind]?.(q);

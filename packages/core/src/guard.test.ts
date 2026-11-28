@@ -16,6 +16,31 @@ describe("extractQuantities", () => {
     expect(q.map((x) => `${x.value} ${x.unit}`)).toEqual(["200 µL", "500 µL", "1.5 mL", "2 µL"]);
   });
 
+  it("reads temperatures typed without a degree sign, and keeps their minus", () => {
+    const q = extractQuantities(
+      "Heat shock at 42^oC, keep at 4C, 37 oC, store at -80 degrees or -20°, -20 to -80 °C",
+    );
+    expect(q.map((x) => `${x.value} ${x.unit}`)).toEqual([
+      "42 °C",
+      "4 °C",
+      "37 °C",
+      "-80 °C",
+      "-20 °C",
+      "-20..-80 °C",
+    ]);
+  });
+
+  it("does not read a spaced C, a dash before a volume, or Fahrenheit as Celsius", () => {
+    const q = extractQuantities("Use 4 C cells, add -5 µL, warm to 98 degrees F");
+    expect(q.map((x) => `${x.value} ${x.unit} [${x.raw}]`)).toEqual(["5 µL [5 µL]", "98 °F [98 degrees F]"]);
+  });
+
+  it("blocks a lost minus sign on a temperature", () => {
+    const protocol = "Store the stock at -80 °C.";
+    const step = guardStep({ text: "Store the stock at 80 °C", source: protocol }, protocol, 0);
+    expect(step.status).toBe("blocked");
+  });
+
   it("reads temperature, force, speed and duration", () => {
     const q = extractQuantities("Spin at 500 x g, 3000 rpm for 10 min at 4°C, then 15 s");
     expect(q.map((x) => `${x.value} ${x.unit}`)).toEqual(["500 ×g", "3000 rpm", "10 min", "4 °C", "15 s"]);
@@ -23,7 +48,7 @@ describe("extractQuantities", () => {
 
   it("keeps ranges and decimal commas", () => {
     const q = extractQuantities("Incubate 2–3 h, then add 0,5 mL");
-    expect(q.map((x) => `${x.value} ${x.unit}`)).toEqual(["2-3 h", "0.5 mL"]);
+    expect(q.map((x) => `${x.value} ${x.unit}`)).toEqual(["2..3 h", "0.5 mL"]);
   });
 
   it("reads a thousands separator as part of the number", () => {

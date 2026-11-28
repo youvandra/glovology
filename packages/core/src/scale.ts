@@ -4,7 +4,7 @@
 // recomputed wherever it is shown or logged, so nothing derived is ever stored or trusted.
 
 import type { GuardedStep } from "./guard";
-import type { Quantity } from "./quantities";
+import { type Quantity, rangeEnds } from "./quantities";
 
 /** How a step is repeated across samples, as the scientist marks it in review. */
 export type StepScale = "once" | "mix" | "each";
@@ -47,7 +47,7 @@ const SCALES_WITH_SAMPLES: ReadonlySet<Quantity["kind"]> = new Set(["volume", "m
 
 /** Quantities that a master mix multiplies: single volumes and masses. Ranges are left alone. */
 export function scalableQuantities(step: Pick<GuardedStep, "quantities">): Quantity[] {
-  return step.quantities.filter((q) => SCALES_WITH_SAMPLES.has(q.kind) && !q.value.includes("-"));
+  return step.quantities.filter((q) => SCALES_WITH_SAMPLES.has(q.kind) && rangeEnds(q.value).length === 1);
 }
 
 /** Master-mix totals for a step, or none if the step is not a mix or not checked. */

@@ -13,7 +13,7 @@ export type QuantityKind =
   | "factor";
 
 export type Quantity = {
-  /** Number as written, with a decimal comma turned into a dot. Ranges keep both ends: "5-10". */
+  /** Number as written, with a decimal comma turned into a dot. Ranges keep both ends: "5..10". */
   value: string;
   /** Canonical unit, so "uL", "µl" and "microliters" compare equal. */
   unit: string;
@@ -23,7 +23,8 @@ export type Quantity = {
   start: number;
 };
 
-type UnitDef = { unit: string; kind: QuantityKind; spellings: string[] };
+/** `glued`: the unit only counts when it touches the number ("4C" is a temperature, "4 C" is not). */
+type UnitDef = { unit: string; kind: QuantityKind; spellings: string[]; glued?: boolean };
 
 const MICRO = "(?:µ|μ|u)";
 
@@ -43,9 +44,21 @@ const UNITS: UnitDef[] = [
   {
     unit: "°C",
     kind: "temperature",
-    spellings: ["°\\s?C", "º\\s?C", "˚\\s?C", "degrees?\\s+C(?:elsius)?", "deg\\s?C"],
+    spellings: [
+      "°\\s?C",
+      "º\\s?C",
+      "˚\\s?C",
+      "degrees?\\s+C(?:elsius)?",
+      "deg\\s?C",
+      // Plain-text spellings from protocols typed without the degree sign: "42^oC", "37 oC".
+      "\\^\\s?o\\s?C",
+      "o\\s?C",
+    ],
   },
-  { unit: "°F", kind: "temperature", spellings: ["°\\s?F", "º\\s?F"] },
+  { unit: "°F", kind: "temperature", spellings: ["°\\s?F", "º\\s?F", "degrees?\\s+F(?:ahrenheit)?"] },
+  // A bare degree sign or "degrees" with no scale is Celsius in a bench protocol: "-80°", "-80 degrees".
+  { unit: "°C", kind: "temperature", spellings: ["°", "º", "degrees?"] },
+  { unit: "°C", kind: "temperature", spellings: ["C"], glued: true },
   { unit: "rpm", kind: "speed", spellings: ["rpm", "RPM"] },
   { unit: "×g", kind: "force", spellings: ["[x×]\\s?g", "g-force", "rcf", "RCF"] },
   { unit: "ng", kind: "mass", spellings: ["ng"] },
@@ -73,12 +86,21 @@ UNITS.forEach((def, i) => {
 
 // Unit must not run into another letter ("5 mice" is not "5 m"), and a factor "x" must not be the
 // start of "x g", which the force unit already claims because it is listed first.
+// A leading minus is read only for temperatures ("-80 °C"); elsewhere it is a dash or a range join.
 const PATTERN = new RegExp(
-  `(?<![\\w.])(?<lo>${NUMBER})(?:${RANGE_JOIN}(?<hi>${NUMBER}))?\\s?(?:${alternatives.join("|")})(?![A-Za-zµμ])`,
+  `(?<![\\w.])(?<neg>[-−])?(?<lo>${NUMBER})(?:${RANGE_JOIN}(?<neg2>[-−])?(?<hi>${NUMBER}))?(?<gap>\\s?)(?:${alternatives.join("|")})(?![A-Za-zµμ])`,
   "g",
 );
 
 const ANY_NUMBER = new RegExp(`(?<![\\w.])${NUMBER}(?![\\w])`, "g");
+
+// Range ends are joined with "..", so a negative end ("-20..-80") stays readable.
+const RANGE_SEP = "..";
+
+/** Both ends of a range value, or the one number. */
+export function rangeEnds(value: string): string[] {
+  return value.split(RANGE_SEP);
+}
 
 /** "12,000" is a thousands separator; "0,5" is a decimal comma. */
 function normalizeNumber(n: string): string {
@@ -93,9 +115,20 @@ export function extractQuantities(text: string): Quantity[] {
     const unitGroup = Object.keys(groups).find((k) => k.startsWith("u") && groups[k] !== undefined);
     const def = unitGroup ? lookup.get(unitGroup) : undefined;
     if (!def || groups.lo === undefined) continue;
-    const lo = normalizeNumber(groups.lo);
-    const value = groups.hi !== undefined ? `${lo}-${normalizeNumber(groups.hi)}` : lo;
-    found.push({ value, unit: def.unit, kind: def.kind, raw: match[0], start: match.index ?? 0 });
+    if (def.glued && groups.gap) continue;
+    const signed = def.kind === "temperature";
+    const lo = (signed && groups.neg ? "-" : "") + normalizeNumber(groups.lo);
+    const hi =
+      groups.hi !== undefined ? (signed && groups.neg2 ? "-" : "") + normalizeNumber(groups.hi) : undefined;
+    // An unsigned quantity does not own the minus in front of it.
+    const skip = groups.neg && !signed ? groups.neg.length : 0;
+    found.push({
+      value: hi === undefined ? lo : `${lo}${RANGE_SEP}${hi}`,
+      unit: def.unit,
+      kind: def.kind,
+      raw: match[0].slice(skip),
+      start: (match.index ?? 0) + skip,
+    });
   }
   return found;
 }
@@ -107,13 +140,12 @@ export function extractNumbers(text: string): string[] {
 
 /** "1.0" and "1", "0.50" and "0.5" are the same number; ranges compare end by end. */
 export function numberKey(value: string): string {
-  return value
-    .split("-")
+  return rangeEnds(value)
     .map((end) => {
       const n = Number.parseFloat(end);
       return Number.isFinite(n) ? String(n) : end;
     })
-    .join("-");
+    .join(RANGE_SEP);
 }
 
 export function sameQuantity(a: Quantity, b: Quantity): boolean {
@@ -169,6 +201,6 @@ const SECONDS: Record<string, number> = { s: 1, min: 60, h: 3600, day: 86_400 };
 export function durationSeconds(q: Quantity): number | null {
   const factor = SECONDS[q.unit];
   if (q.kind !== "duration" || factor === undefined) return null;
-  const lo = Number.parseFloat(q.value.split("-")[0] ?? "");
+  const lo = Number.parseFloat(rangeEnds(q.value)[0] ?? "");
   return Number.isFinite(lo) ? Math.round(lo * factor) : null;
 }

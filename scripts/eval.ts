@@ -6,7 +6,7 @@
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { type DraftStep, type GuardedStep, guardProtocol } from "@app/core/guard";
 import { splitProtocol } from "@app/core/parse";
-import { extractNumbers, extractQuantities, type Quantity } from "@app/core/quantities";
+import { extractNumbers, extractQuantities, type Quantity, rangeEnds } from "@app/core/quantities";
 
 const DIR = new URL("../eval/protocols/", import.meta.url);
 const OUT = new URL("../eval/", import.meta.url);
@@ -49,7 +49,7 @@ const DISPLAY: Record<string, string> = { "×g": "x g", "×": "x" };
 type Case = { file: string; step: number; kind: Kind; before: string; after: string; status: string };
 
 function splitValue(q: Quantity): { lo: string; hi?: string } {
-  const [lo = "", hi] = q.value.split("-");
+  const [lo = "", hi] = rangeEnds(q.value);
   return { lo, hi };
 }
 
