@@ -20,7 +20,8 @@
     "verify": "npm run lint && npm run typecheck && npm run test && npm run guard:tokens && npm run guard:dupes && npm run build",
     "pack": "node scripts/pack.mjs",
     "eval": "tsx scripts/eval.ts",
-    "eval:fetch": "node scripts/eval-fetch.mjs"
+    "eval:fetch": "node scripts/eval-fetch.mjs",
+    "telegram:webhook": "node --env-file-if-exists=.env scripts/telegram-webhook.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.4",

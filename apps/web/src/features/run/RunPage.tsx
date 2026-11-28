@@ -11,8 +11,20 @@ type Props = { title: string; steps: RunStep[]; samples: number; resume?: Run; o
 // The phone during a run: a mirror of the lens, the same controls as the ring, and the record
 // as it is written. Gloved hands use the ring; this page is for whoever is beside the bench.
 export function RunPage({ title, steps, samples, resume, onDone }: Props) {
-  const { run, now, view, headDown, onGlasses, outbox, logUrl, logError, saving, retrySave, actions } =
-    useRun(title, steps, samples, resume);
+  const {
+    run,
+    now,
+    view,
+    headDown,
+    onGlasses,
+    outbox,
+    heldCount,
+    logUrl,
+    logError,
+    saving,
+    retrySave,
+    actions,
+  } = useRun(title, steps, samples, resume);
   const [draft, setDraft] = useState("");
   const [copied, setCopied] = useState(false);
   const copyRecord = () => {
@@ -90,6 +102,7 @@ export function RunPage({ title, steps, samples, resume, onDone }: Props) {
               <li key={t.id} className="flex justify-between">
                 <span>
                   Step {t.stepIndex + 1}: {t.label}
+                  {t.takenBy && <span className="text-ink-3"> · {t.takenBy.name} has it</span>}
                 </span>
                 <span className="num font-medium">{formatClock(t.endsAt - now)}</span>
               </li>
@@ -100,11 +113,18 @@ export function RunPage({ title, steps, samples, resume, onDone }: Props) {
                 <li key={t.id} className="flex justify-between text-ink-3">
                   <span>
                     Step {t.stepIndex + 1}: {t.label}
+                    {t.takenBy && <> · {t.takenBy.name} has it</>}
                   </span>
                   <span>Done</span>
                 </li>
               ))}
           </ul>
+        )}
+        {heldCount > 0 && (
+          <p className="mt-3 text-app-label text-ink-3">
+            Telegram alerts come from the server, so they arrive with this phone locked. A teammate can press
+            I've Got It to take a timer.
+          </p>
         )}
         {outbox.length > 0 && (
           <p className="mt-3 text-app-label text-ink-3">

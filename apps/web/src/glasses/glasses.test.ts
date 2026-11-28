@@ -1,5 +1,5 @@
 import { guardProtocol } from "@app/core/guard";
-import { addNote, endRun, next, startRun, startTimers, tick } from "@app/core/runner";
+import { addNote, endRun, markTaken, next, startRun, startTimers, tick } from "@app/core/runner";
 import { OsEventTypeList, Sys_ItemEvent, Text_ItemEvent } from "@evenrealities/even_hub_sdk";
 import { describe, expect, it } from "vitest";
 import { toAction } from "./input";
@@ -60,6 +60,17 @@ describe("lensView", () => {
     expect(lensView(run, T0 + 18_000).footer).toBe("5 min 4:42");
     run = tick(run, T0 + 300_000, T0).run;
     expect(lensView(run, T0 + 301_000).footer).toBe("5 min DONE");
+  });
+
+  it("names the teammate who took the timer from Telegram, first taker kept", () => {
+    let run = startTimers(next(startRun("r", "Miniprep", steps, T0), T0).run, T0).run;
+    const id = run.timers[0]?.id ?? "";
+    run = markTaken(run, id, { name: "Rina P.", at: T0 + 5_000 });
+    expect(markTaken(run, id, { name: "Budi", at: T0 + 6_000 })).toBe(run);
+    expect(markTaken(run, "9:9", { name: "Budi", at: T0 })).toBe(run);
+    expect(lensView(run, T0 + 18_000).footer).toBe("5 min 4:42 (Rina)");
+    run = tick(run, T0 + 300_000, T0).run;
+    expect(lensView(run, T0 + 301_000).footer).toBe("5 min DONE (Rina)");
   });
 
   it("shows a fresh note with its undo countdown", () => {

@@ -1,7 +1,15 @@
 // What the 576×288 lens shows for a run at a moment in time. Pure, so the phone preview, the
 // glasses renderer and the tests all read the same three lines.
 
-import { activeTimers, formatClock, itemsAt, marksDone, type Run, stepScale } from "@app/core/runner";
+import {
+  activeTimers,
+  formatClock,
+  itemsAt,
+  marksDone,
+  type Run,
+  stepScale,
+  type Timer,
+} from "@app/core/runner";
 import { type MixLine, mixFactor, mixLines } from "@app/core/scale";
 
 export type LensView = {
@@ -78,7 +86,7 @@ function rawLensView(run: Run, now: number, mode: LensMode): LensView {
   if (!step) return { header, body: "", next: "", footer: "" };
   // Head down at the bench: clear the view, keep only running timers.
   if (mode === "hidden") {
-    const timers = activeTimers(run).map((t) => `${t.label} ${formatClock(t.endsAt - now)}`);
+    const timers = activeTimers(run).map((t) => `${t.label} ${formatClock(t.endsAt - now)}${who(t)}`);
     return { header: "", body: "", next: "", footer: timers.slice(0, 3).join("  ·  ") };
   }
 
@@ -161,11 +169,14 @@ function nextLine(run: Run): string {
   return line.length > NEXT_MAX_CHARS ? `${line.slice(0, NEXT_MAX_CHARS - 1)}…` : line;
 }
 
+/** First name of whoever took the timer from Telegram, as " (Rina)". */
+const who = (t: Timer) => (t.takenBy ? ` (${t.takenBy.name.split(" ")[0]})` : "");
+
 function footerFor(run: Run, now: number, checklist: Checklist | null): string {
-  const running = activeTimers(run).map((t) => `${t.label} ${formatClock(t.endsAt - now)}`);
+  const running = activeTimers(run).map((t) => `${t.label} ${formatClock(t.endsAt - now)}${who(t)}`);
   const justDone = run.timers
     .filter((t) => t.done && now - t.endsAt < DONE_VISIBLE_MS)
-    .map((t) => `${t.label} DONE`);
+    .map((t) => `${t.label} DONE${who(t)}`);
   const parts = [...justDone, ...running];
   if (parts.length > 0) return parts.slice(0, 3).join("  ·  ");
   if (checklist) return checklist.hint;

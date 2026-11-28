@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alertText, hasLink, isTimerLabel } from "./alert";
+import { alertText, hasLink, isTimerLabel, takenText, takerName } from "./alert";
 
 describe("timer alert", () => {
   it("takes a single duration as a label", () => {
@@ -26,5 +26,32 @@ describe("timer alert", () => {
       timerLabel: "1 min",
     });
     expect(text).toBe("⏱ 1 min timer ends in 1 min. Miniprep, step 3: Spin");
+  });
+});
+
+describe("takerName", () => {
+  it("keeps a first name and the last initial", () => {
+    expect(takerName("Rina", "Putri")).toBe("Rina P.");
+  });
+  it("drops control characters and clips long names", () => {
+    expect(takerName("Ri\u0000na‮")).toBe("Rina");
+    expect(takerName("A".repeat(40))).toHaveLength(24);
+  });
+  it("never shows a link or mention", () => {
+    expect(takerName("visit evil.com")).toBe("A teammate");
+    expect(takerName("   ")).toBe("A teammate");
+  });
+});
+
+describe("takenText", () => {
+  it("adds who has the timer under the alert", () => {
+    const alert = {
+      kind: "done",
+      runTitle: "PCR",
+      stepNumber: 3,
+      stepText: "Spin 10 min",
+      timerLabel: "10 min",
+    } as const;
+    expect(takenText(alert, "Rina")).toMatch(/timer is done.*\n🙋 Rina has it\.$/s);
   });
 });

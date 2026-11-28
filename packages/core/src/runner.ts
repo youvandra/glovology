@@ -2,6 +2,7 @@
 // step's text or numbers. Every function is pure (state in, state out) so the glasses page, the
 // phone page and the tests drive the same logic with their own clock.
 
+import type { Taker } from "./alert";
 import type { GuardedStep } from "./guard";
 import { clampSamples, mixLines, type StepScale } from "./scale";
 
@@ -17,6 +18,8 @@ export type Timer = {
   endsAt: number;
   warned: boolean;
   done: boolean;
+  /** Set when a teammate pressed "I've Got It" on the Telegram alert. */
+  takenBy?: Taker;
 };
 
 export type Note = {
@@ -221,6 +224,17 @@ export function endRun(run: Run, now: number): Result {
   const visits = run.visits.map((v) => (v.leftAt === null ? { ...v, leftAt: now } : v));
   const ended: Run = { ...run, endedAt: now, visits };
   return { run: ended, effects: [{ type: "run_ended", run: ended }] };
+}
+
+/** Records who took a timer from Telegram. The first taker stays; unknown ids change nothing. */
+export function markTaken(run: Run, timerId: string, taker: Taker): Run {
+  let changed = false;
+  const timers = run.timers.map((t) => {
+    if (t.id !== timerId || t.takenBy) return t;
+    changed = true;
+    return { ...t, takenBy: taker };
+  });
+  return changed ? { ...run, timers } : run;
 }
 
 /** Running timers, soonest first. */

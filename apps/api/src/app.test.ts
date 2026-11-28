@@ -5,11 +5,25 @@ import { createApp } from "./app";
 import { Limits } from "./limits";
 import { LlmUnavailable } from "./llm";
 import { blocksToText, NOTION_BATCH, notionId, runLogPlan } from "./notion-format";
+import { TimerBoard } from "./timers";
 
 const PROTOCOL = "1. Add 200 µL buffer.\n2. Incubate at 37 °C for 5 min.";
 
+/** Telegram connected, no timers held; each test overrides what it checks. */
+function base() {
+  return {
+    board: new TimerBoard(
+      { send: vi.fn(async () => ({ messageId: 1 })), edit: vi.fn(async () => {}) },
+      undefined,
+    ),
+    answerPress: vi.fn(async () => {}),
+    telegram: { chatId: "-100", webhookSecret: "s3cret", ready: true },
+  };
+}
+
 function appWith(reply: string | Error) {
   return createApp({
+    ...base(),
     complete: vi.fn(async () => {
       if (reply instanceof Error) throw reply;
       return reply;
@@ -112,7 +126,7 @@ describe("limits", () => {
     const reply = JSON.stringify({ steps: [{ text: "Add 200 µL buffer", source: "Add 200 µL buffer." }] });
     const complete = vi.fn(async () => reply);
     const app = createApp(
-      { complete, readProtocol: vi.fn(), writeRunLog: vi.fn(), sendAlert: vi.fn(async () => {}) },
+      { ...base(), complete, readProtocol: vi.fn(), writeRunLog: vi.fn(), sendAlert: vi.fn(async () => {}) },
       small(),
     );
     const first = (await (await post(app, "/api/parse", { text: PROTOCOL })).json()) as { mode: string };
@@ -128,7 +142,13 @@ describe("limits", () => {
 
   it("answers 503 when the alert cap is used and 429 past the per-minute limit", async () => {
     const app = createApp(
-      { complete: vi.fn(), readProtocol: vi.fn(), writeRunLog: vi.fn(), sendAlert: vi.fn(async () => {}) },
+      {
+        ...base(),
+        complete: vi.fn(),
+        readProtocol: vi.fn(),
+        writeRunLog: vi.fn(),
+        sendAlert: vi.fn(async () => {}),
+      },
       small(),
     );
     expect((await post(app, "/api/alert", ALERT)).status).toBe(200);
@@ -150,7 +170,13 @@ describe("limits", () => {
 describe("POST /api/alert", () => {
   const sent = () => {
     const sendAlert = vi.fn(async () => {});
-    const app = createApp({ complete: vi.fn(), readProtocol: vi.fn(), writeRunLog: vi.fn(), sendAlert });
+    const app = createApp({
+      ...base(),
+      complete: vi.fn(),
+      readProtocol: vi.fn(),
+      writeRunLog: vi.fn(),
+      sendAlert,
+    });
     return { app, sendAlert };
   };
 
@@ -182,7 +208,13 @@ describe("POST /api/notion/run-log", () => {
 
   it("passes a valid run and refuses a malformed or oversized one", async () => {
     const writeRunLog = vi.fn(async () => ({ url: "https://notion.so/x" }));
-    const app = createApp({ complete: vi.fn(), readProtocol: vi.fn(), writeRunLog, sendAlert: vi.fn() });
+    const app = createApp({
+      ...base(),
+      complete: vi.fn(),
+      readProtocol: vi.fn(),
+      writeRunLog,
+      sendAlert: vi.fn(),
+    });
     const run = endRun(startRun("r1", "Miniprep", steps, 1_000), 61_000).run;
     expect((await post(app, "/api/notion/run-log", run)).status).toBe(200);
     expect((await post(app, "/api/notion/run-log", { ...run, steps: [] })).status).toBe(400);
@@ -196,7 +228,13 @@ describe("POST /api/notion/run-log", () => {
 
   it("keeps samples and marks, and refuses a mark on a step the run does not have", async () => {
     const writeRunLog = vi.fn(async (_run: unknown) => ({ url: "https://notion.so/x" }));
-    const app = createApp({ complete: vi.fn(), readProtocol: vi.fn(), writeRunLog, sendAlert: vi.fn() });
+    const app = createApp({
+      ...base(),
+      complete: vi.fn(),
+      readProtocol: vi.fn(),
+      writeRunLog,
+      sendAlert: vi.fn(),
+    });
     const each = steps.map((s) => ({ ...s, scale: "each" as const }));
     let run = startRun("r1", "Miniprep", each, 1_000, 2);
     run = next(run, 2_000).run;
@@ -219,5 +257,182 @@ describe("POST /api/notion/run-log", () => {
     expect(plan.moreRows.map((b) => b.length)).toEqual([100, 51]);
     expect(plan.tail.flat()).toHaveLength(2);
     expect([...plan.moreRows, ...plan.tail].every((b) => b.length <= NOTION_BATCH)).toBe(true);
+  });
+});
+
+describe("server-held timers and the Telegram button", () => {
+  const HELD = {
+    runId: "run-12345678",
+    timerKey: "1:0",
+    runTitle: "Miniprep",
+    stepNumber: 2,
+    stepText: "Spin 10 min",
+    timerLabel: "10 min",
+  };
+  const press = (data: string, chatId: number | string = -100) => ({
+    callback_query: {
+      id: "cb1",
+      data,
+      from: { first_name: "Rina", last_name: "Putri" },
+      message: { chat: { id: chatId } },
+    },
+  });
+  const webhook = (app: ReturnType<typeof createApp>, body: unknown, secret = "s3cret") =>
+    app.request("/api/telegram/webhook", {
+      method: "POST",
+      body: JSON.stringify(body),
+      headers: { "content-type": "application/json", "x-telegram-bot-api-secret-token": secret },
+    });
+
+  function setup() {
+    const fired: (() => void)[] = [];
+    let clock = 1_000_000;
+    const send = vi.fn(async (_text: string, _button: string | null) => ({ messageId: 42 }));
+    const edit = vi.fn(async (_id: number, _text: string) => {});
+    const board = new TimerBoard(
+      { send, edit },
+      undefined,
+      {
+        now: () => clock,
+        setTimeout: (fn) => fired.push(fn),
+        clearTimeout: () => {},
+      },
+      () => "t1",
+    );
+    const writeRunLog = vi.fn(async (_run: unknown) => ({ url: "https://notion.so/x" }));
+    const answerPress = vi.fn(async (_id: string, _text: string) => {});
+    const app = createApp(
+      {
+        ...base(),
+        board,
+        answerPress,
+        complete: vi.fn(),
+        readProtocol: vi.fn(),
+        writeRunLog,
+        sendAlert: vi.fn(),
+      },
+      new Limits(),
+      () => clock,
+    );
+    const runNext = async () => {
+      fired.shift()?.();
+      await new Promise((r) => setTimeout(r, 0));
+    };
+    return { app, send, edit, writeRunLog, answerPress, runNext, advance: (ms: number) => (clock += ms) };
+  }
+
+  it("takes the duration from the label, not from the phone", async () => {
+    const { app } = setup();
+    const res = await post(app, "/api/timers", { ...HELD, endsAt: 1 });
+    expect(await res.json()).toMatchObject({ timerKey: "1:0", endsAt: 1_000_000 + 600_000, taker: null });
+    expect((await post(app, "/api/timers", { ...HELD, timerLabel: "gently" })).status).toBe(400);
+    expect((await post(app, "/api/timers", { ...HELD, timerKey: "x" })).status).toBe(400);
+  });
+
+  it("sends the warning and the done alert with the button, then records who took it", async () => {
+    const { app, send, edit, answerPress, runNext } = setup();
+    await post(app, "/api/timers", HELD);
+    await runNext();
+    expect(send).toHaveBeenLastCalledWith(expect.stringContaining("ends in 1 min"), "t1");
+
+    expect((await webhook(app, press("take:t1"))).status).toBe(200);
+    expect(answerPress).toHaveBeenLastCalledWith("cb1", expect.stringContaining("Thanks"));
+    expect(edit).toHaveBeenCalledWith(42, expect.stringContaining("Rina P. has it"));
+
+    await runNext();
+    // Already taken: the done alert names the taker and carries no button.
+    expect(send).toHaveBeenLastCalledWith(expect.stringContaining("Rina P. has it"), null);
+
+    const list = (await (await app.request("/api/timers/run-12345678")).json()) as {
+      timers: { done: boolean; taker: { name: string } | null }[];
+    };
+    expect(list.timers[0]).toMatchObject({ done: true, taker: { name: "Rina P." } });
+  });
+
+  it("keeps the first taker and tells a second one who has it", async () => {
+    const { app, answerPress } = setup();
+    await post(app, "/api/timers", HELD);
+    await webhook(app, press("take:t1"));
+    const other = press("take:t1");
+    other.callback_query.from = { first_name: "Budi", last_name: "" };
+    await webhook(app, other);
+    expect(answerPress).toHaveBeenLastCalledWith("cb1", "Rina P. already has this one.");
+  });
+
+  it("refuses a webhook without the secret and ignores other chats", async () => {
+    const { app, answerPress } = setup();
+    await post(app, "/api/timers", HELD);
+    expect((await webhook(app, press("take:t1"), "wrong")).status).toBe(403);
+    expect((await webhook(app, press("take:t1", -999))).status).toBe(200);
+    expect(answerPress).not.toHaveBeenCalled();
+  });
+
+  it("adds who took a timer to the run log from the server's record", async () => {
+    const { app, writeRunLog, advance } = setup();
+    const steps = guardProtocol(
+      [
+        { text: "Add 200 µL buffer", source: "Add 200 µL buffer." },
+        { text: "Incubate at 37 °C for 5 min", source: "Incubate at 37 °C for 5 min." },
+      ],
+      PROTOCOL,
+    );
+    let run = startRun("run-12345678", "Miniprep", steps, 1_000_000);
+    run = next(run, 1_000_000).run;
+    await post(app, "/api/timers", HELD);
+    advance(30_000);
+    await webhook(app, press("take:t1"));
+    run = endRun(run, 1_700_000).run;
+    // A taker the phone claims is ignored; only the board's record counts.
+    await post(app, "/api/notion/run-log", {
+      ...run,
+      takes: [{ stepIndex: 0, label: "1 h", name: "Fake", at: 1 }],
+    });
+    expect(writeRunLog.mock.calls[0]?.[0]).toMatchObject({
+      takes: [{ stepIndex: 1, label: "10 min", name: "Rina P.", at: 1_030_000 }],
+    });
+  });
+
+  it("answers 503 when Telegram is not connected", async () => {
+    const app = createApp({
+      ...base(),
+      telegram: { chatId: undefined, webhookSecret: undefined, ready: false },
+      complete: vi.fn(),
+      readProtocol: vi.fn(),
+      writeRunLog: vi.fn(),
+      sendAlert: vi.fn(),
+    });
+    expect((await post(app, "/api/timers", HELD)).status).toBe(503);
+  });
+});
+
+describe("timer store", () => {
+  it("keeps timers across a restart and drops ones that came due long ago", async () => {
+    const { mkdtempSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const path = `${mkdtempSync(`${tmpdir()}/glov-`)}/timers.json`;
+    const messenger = { send: vi.fn(async () => ({ messageId: 1 })), edit: vi.fn(async () => {}) };
+    let clock = 0;
+    const timers: (() => void)[] = [];
+    const fake = {
+      now: () => clock,
+      setTimeout: (fn: () => void) => timers.push(fn),
+      clearTimeout: () => {},
+    };
+    const alert = { runTitle: "PCR", stepNumber: 1, stepText: "Spin", timerLabel: "10 min" };
+    const first = new TimerBoard(messenger, path, fake, () => "a1");
+    first.start("run-12345678", "0:0", alert, 600);
+    const second = new TimerBoard(messenger, path, fake, () => "a2");
+    second.start("run-12345678", "1:0", alert, 600);
+
+    clock = 60_000;
+    const after = new TimerBoard(messenger, path, fake);
+    after.load();
+    // The second board overwrote the file with its own timer only.
+    expect(after.forRun("run-12345678")).toMatchObject([{ timerKey: "1:0", done: false }]);
+
+    clock = 600_000 + 11 * 60_000;
+    const late = new TimerBoard(messenger, path, fake);
+    late.load();
+    expect(late.forRun("run-12345678")).toMatchObject([{ done: true }]);
   });
 });

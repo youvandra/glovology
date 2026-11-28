@@ -1,5 +1,6 @@
 // HTTP routes. Secrets stay here; the glasses page and the phone page only call these.
 
+import { labelSeconds } from "@app/core/alert";
 import { canStart, guardProtocol } from "@app/core/guard";
 import {
   PARSE_SYSTEM_PROMPT,
@@ -11,11 +12,13 @@ import {
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
+import { env } from "./env";
 import { Limits, type Route } from "./limits";
 import { complete, LlmUnavailable } from "./llm";
 import { NotionUnavailable, readProtocol, writeRunLog } from "./notion";
-import { firstIssue, runSchema, timerAlertSchema } from "./schemas";
-import { sendAlert, TelegramUnavailable } from "./telegram";
+import { firstIssue, heldTimerSchema, runSchema, timerAlertSchema } from "./schemas";
+import { readTakePress, sendAlert, TelegramUnavailable, telegram } from "./telegram";
+import { TimerBoard, TimerLimit } from "./timers";
 
 const MAX_PROTOCOL_CHARS = 30_000;
 
@@ -24,9 +27,28 @@ type Deps = {
   readProtocol: typeof readProtocol;
   writeRunLog: typeof writeRunLog;
   sendAlert: typeof sendAlert;
+  board: Pick<TimerBoard, "start" | "forRun" | "take">;
+  answerPress: (callbackId: string, text: string) => Promise<void>;
+  telegram: { chatId: string | undefined; webhookSecret: string | undefined; ready: boolean };
 };
 
-const defaults: Deps = { complete, readProtocol, writeRunLog, sendAlert };
+export function defaultDeps(): Deps {
+  const board = new TimerBoard(telegram, env.timerStore);
+  board.load();
+  return {
+    complete,
+    readProtocol,
+    writeRunLog,
+    sendAlert,
+    board,
+    answerPress: telegram.answer,
+    telegram: {
+      chatId: env.telegram.chatId,
+      webhookSecret: env.telegram.webhookSecret,
+      ready: Boolean(env.telegram.token && env.telegram.chatId),
+    },
+  };
+}
 
 class DailyCapReached extends Error {}
 
@@ -39,11 +61,12 @@ function isKnown(err: unknown): err is Error {
     err instanceof NotionUnavailable ||
     err instanceof TelegramUnavailable ||
     err instanceof ParseError ||
+    err instanceof TimerLimit ||
     err instanceof DailyCapReached
   );
 }
 
-export function createApp(deps: Deps = defaults, limits = new Limits(), now = () => Date.now()) {
+export function createApp(deps: Deps = defaultDeps(), limits = new Limits(), now = () => Date.now()) {
   const app = new Hono();
 
   const daily = (route: Route, message: string) => {
@@ -106,7 +129,13 @@ export function createApp(deps: Deps = defaults, limits = new Limits(), now = ()
     if (!parsed.success) return c.json({ error: firstIssue(parsed.error) }, 400);
     const run = parsed.data;
     daily("run_log", "Run logs are paused until tomorrow; the record stays on the phone.");
-    return c.json(await deps.writeRunLog(run));
+    // Who took each timer comes from the server's own record of the Telegram button, never the phone.
+    const takes = deps.board
+      .forRun(run.id)
+      .flatMap((t) =>
+        t.taker ? [{ stepIndex: t.stepNumber - 1, label: t.label, name: t.taker.name, at: t.taker.at }] : [],
+      );
+    return c.json(await deps.writeRunLog({ ...run, takes }));
   });
 
   app.post("/api/alert", async (c) => {
@@ -114,6 +143,42 @@ export function createApp(deps: Deps = defaults, limits = new Limits(), now = ()
     if (!parsed.success) return c.json({ error: firstIssue(parsed.error) }, 400);
     daily("alert", "Telegram alerts are paused until tomorrow.");
     await deps.sendAlert(parsed.data);
+    return c.json({ ok: true });
+  });
+
+  // The server holds the timer and sends its alerts, so they arrive with the phone locked.
+  app.post("/api/timers", async (c) => {
+    if (!deps.telegram.ready) return c.json({ error: "Telegram is not connected yet." }, 503);
+    const parsed = heldTimerSchema.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: firstIssue(parsed.error) }, 400);
+    const { runId, timerKey, ...alert } = parsed.data;
+    const seconds = labelSeconds(alert.timerLabel);
+    if (seconds === null || seconds < 1) return c.json({ error: "The timer label must be a duration." }, 400);
+    daily("alert", "Telegram alerts are paused until tomorrow.");
+    return c.json(deps.board.start(runId, timerKey, alert, seconds));
+  });
+
+  app.get("/api/timers/:runId", (c) => {
+    const runId = c.req.param("runId");
+    if (!/^[A-Za-z0-9-]{8,100}$/.test(runId)) return c.json({ error: "That run id is not valid." }, 400);
+    return c.json({ timers: deps.board.forRun(runId) });
+  });
+
+  // Telegram calls this when a teammate presses "I've Got It".
+  app.post("/api/telegram/webhook", async (c) => {
+    const secret = deps.telegram.webhookSecret;
+    if (!secret || c.req.header("x-telegram-bot-api-secret-token") !== secret) {
+      return c.json({ error: "Not allowed." }, 403);
+    }
+    const press = readTakePress(await c.req.json().catch(() => null), deps.telegram.chatId, now());
+    if (!press) return c.json({ ok: true });
+    const result = await deps.board.take(press.timerId, press.taker);
+    const reply = !result
+      ? "That timer is no longer running."
+      : result.taken
+        ? "Thanks, the scientist sees you have it."
+        : `${result.by} already has this one.`;
+    await deps.answerPress(press.callbackId, reply).catch(() => {});
     return c.json({ ok: true });
   });
 

@@ -1,6 +1,6 @@
 // Calls to apps/api. Every failure comes back as one plain sentence from the server.
 
-import type { TimerAlert } from "@app/core/alert";
+import type { Taker, TimerAlert } from "@app/core/alert";
 import { canStart, type GuardedStep, guardProtocol } from "@app/core/guard";
 import { splitProtocol } from "@app/core/parse";
 import type { Run } from "@app/core/runner";
@@ -14,14 +14,18 @@ export class OfflineError extends ApiError {}
 const noServer = import.meta.env.PROD && env.VITE_API_URL === "";
 
 async function post<T>(path: string, body: unknown): Promise<T> {
+  return request<T>(path, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (noServer) throw new OfflineError("This build has no Glovology server, so Notion and Telegram are off.");
   let res: Response;
   try {
-    res = await fetch(`${env.VITE_API_URL}${path}`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-    });
+    res = await fetch(`${env.VITE_API_URL}${path}`, init);
   } catch {
     throw new OfflineError("The Glovology server cannot be reached.");
   }
@@ -54,4 +58,11 @@ export const api = {
   notionProtocol: (url: string) => post<{ title: string; text: string }>("/api/notion/protocol", { url }),
   runLog: (run: Run) => post<{ url: string }>("/api/notion/run-log", run),
   alert: (alert: TimerAlert) => post<{ ok: true }>("/api/alert", alert),
+  /** Hands a timer to the server, which sends its Telegram alerts with an "I've Got It" button. */
+  holdTimer: (timer: HeldTimerRequest) => post<HeldTimer>("/api/timers", timer),
+  heldTimers: (runId: string) =>
+    request<{ timers: HeldTimer[] }>(`/api/timers/${encodeURIComponent(runId)}`).then((r) => r.timers),
 };
+
+export type HeldTimerRequest = Omit<TimerAlert, "kind"> & { runId: string; timerKey: string };
+export type HeldTimer = { timerKey: string; endsAt: number; done: boolean; taker: Taker | null };

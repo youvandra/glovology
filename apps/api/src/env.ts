@@ -25,5 +25,9 @@ export const env = {
   telegram: {
     token: read("TELEGRAM_BOT_TOKEN"),
     chatId: read("TELEGRAM_CHAT_ID"),
+    /** Telegram sends it in X-Telegram-Bot-Api-Secret-Token; the webhook refuses anything else. */
+    webhookSecret: read("TELEGRAM_WEBHOOK_SECRET"),
   },
+  /** JSON file that keeps server-held timers across a restart; unset keeps them in memory only. */
+  timerStore: read("TIMER_STORE"),
 } as const;

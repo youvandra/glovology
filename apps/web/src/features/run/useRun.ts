@@ -7,6 +7,7 @@ import {
   back,
   type Effect,
   endRun,
+  markTaken,
   next,
   type Result,
   type Run,
@@ -25,7 +26,18 @@ import { api } from "../../lib/api";
 import { runStore } from "./store";
 
 const TICK_MS = 500;
+/** How often the phone asks the server who took a held timer. */
+const TAKER_POLL_MS = 4_000;
 const SOURCE_VISIBLE_MS = 6_000;
+
+function alertOf(r: Run, t: Run["timers"][number]): Omit<TimerAlert, "kind"> {
+  return {
+    runTitle: r.protocolTitle,
+    stepNumber: t.stepIndex + 1,
+    stepText: r.steps[t.stepIndex]?.text ?? "",
+    timerLabel: t.label,
+  };
+}
 
 export type Outbox = { at: number; text: string; ok: boolean };
 
@@ -71,17 +83,39 @@ export function useRun(title: string, steps: RunStep[], samples: number, resume?
     saveLog(resume);
   }, [resume, saveLog]);
 
+  // Timers the server holds send their own alerts; the phone sends only for the rest (no server,
+  // Telegram off, or the hand-over failed). Kept in a ref: a reload asks the server again.
+  const held = useRef(new Set<string>());
+  const [heldCount, setHeldCount] = useState(0);
+  const markHeld = useCallback((id: string) => {
+    held.current.add(id);
+    setHeldCount(held.current.size);
+  }, []);
+  const holdNew = useCallback(
+    (before: Run, after: Run) => {
+      const known = new Set(before.timers.map((t) => t.id));
+      for (const t of after.timers) {
+        if (known.has(t.id) || t.done) continue;
+        api
+          .holdTimer({ ...alertOf(after, t), runId: after.id, timerKey: t.id })
+          .then(() => markHeld(t.id))
+          .catch(() => {});
+      }
+    },
+    [markHeld],
+  );
+
   const handleEffects = useCallback(
     (effects: Effect[]) => {
       for (const effect of effects) {
-        if (effect.type === "timer_warning" || effect.type === "timer_done") {
+        if (
+          (effect.type === "timer_warning" || effect.type === "timer_done") &&
+          !held.current.has(effect.timer.id)
+        ) {
           const r = runRef.current;
           const alert: TimerAlert = {
             kind: effect.type === "timer_warning" ? "warning" : "done",
-            runTitle: r.protocolTitle,
-            stepNumber: effect.timer.stepIndex + 1,
-            stepText: r.steps[effect.timer.stepIndex]?.text ?? "",
-            timerLabel: effect.timer.label,
+            ...alertOf(r, effect.timer),
           };
           const text = alertText(alert);
           api
@@ -97,12 +131,14 @@ export function useRun(title: string, steps: RunStep[], samples: number, resume?
 
   const apply = useCallback(
     (fn: (r: Run, t: number) => Result) => {
-      const result = fn(runRef.current, Date.now());
+      const before = runRef.current;
+      const result = fn(before, Date.now());
       runRef.current = result.run;
       setRun(result.run);
+      if (result.run.timers.length > before.timers.length) holdNew(before, result.run);
       handleEffects(result.effects);
     },
-    [handleEffects],
+    [handleEffects, holdNew],
   );
 
   const actions = {
@@ -135,6 +171,39 @@ export function useRun(title: string, steps: RunStep[], samples: number, resume?
     }, TICK_MS);
     return () => clearInterval(id);
   }, [apply]);
+
+  // Who took a timer from Telegram. Polls only while a timer is running or just finished, and
+  // learns after a reload which timers the server already holds.
+  const timerCount = run.timers.length;
+  const pollUntil = Math.max(0, ...run.timers.map((t) => t.endsAt)) + 120_000;
+  const polling = timerCount > 0 && now < pollUntil;
+  useEffect(() => {
+    if (!polling) return;
+    let stopped = false;
+    const poll = () => {
+      api
+        .heldTimers(runRef.current.id)
+        .then((list) => {
+          if (stopped) return;
+          let r = runRef.current;
+          for (const t of list) {
+            markHeld(t.timerKey);
+            if (t.taker) r = markTaken(r, t.timerKey, t.taker);
+          }
+          if (r !== runRef.current) {
+            runRef.current = r;
+            setRun(r);
+          }
+        })
+        .catch(() => {});
+    };
+    poll();
+    const id = setInterval(poll, TAKER_POLL_MS);
+    return () => {
+      stopped = true;
+      clearInterval(id);
+    };
+  }, [polling, markHeld]);
 
   // Glasses.
   useEffect(() => {
@@ -198,5 +267,18 @@ export function useRun(title: string, steps: RunStep[], samples: number, resume?
   }, [viewKey, onGlasses]);
 
   const retrySave = () => saveLog(runRef.current);
-  return { run, now, view, headDown, onGlasses, outbox, logUrl, logError, saving, retrySave, actions };
+  return {
+    run,
+    now,
+    view,
+    headDown,
+    onGlasses,
+    outbox,
+    heldCount,
+    logUrl,
+    logError,
+    saving,
+    retrySave,
+    actions,
+  };
 }
