@@ -31,6 +31,7 @@ export function RunPage({ title, steps, samples, resume, onDone }: Props) {
     saving,
     retrySave,
     actions,
+    voiceError,
   } = useRun(title, steps, samples, resume);
   const [draft, setDraft] = useState("");
   const [copied, setCopied] = useState(false);
@@ -54,6 +55,7 @@ export function RunPage({ title, steps, samples, resume, onDone }: Props) {
           Lens hidden while you look down. Tap the ring to bring it back.
         </p>
       )}
+      {voiceError && <p className="text-app-label text-ink-3">Voice note kept as a flag: {voiceError}</p>}
       {resume && run.id === resume.id && (
         <p className="text-app-label text-ink-3">Picked up where the run was left.</p>
       )}

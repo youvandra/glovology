@@ -16,6 +16,7 @@ import { cors } from "hono/cors";
 import { env } from "./env";
 import { Limits, type Route } from "./limits";
 import { complete, LlmUnavailable } from "./llm";
+import { MediaUnavailable, readPhoto, transcribe } from "./media";
 import { NotionUnavailable, readProtocol, writeRunLog } from "./notion";
 import { firstIssue, heldTimerSchema, runSchema, timerAlertSchema } from "./schemas";
 import { readTakePress, sendAlert, TelegramUnavailable, telegram } from "./telegram";
@@ -23,11 +24,28 @@ import { TimerBoard, TimerLimit } from "./timers";
 
 const MAX_PROTOCOL_CHARS = 30_000;
 
+/** Glasses audio is 16 kHz, 16-bit mono: 32,000 bytes a second after the 44-byte WAV header. */
+const WAV_HEADER = 44;
+const WAV_BYTES_PER_SECOND = 32_000;
+export const MAX_VOICE_SECONDS = 15;
+const MIN_VOICE_SECONDS = 0.4;
+/** A phone photo resized to about 1600 px as JPEG, base64 in JSON. */
+const MAX_PHOTO_CHARS = 3_000_000;
+const PHOTO_DATA_URL = /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/;
+
+/** Routes with their own, larger body limit. */
+const MEDIA_LIMITS: Record<string, number> = {
+  "/api/voice": WAV_HEADER + WAV_BYTES_PER_SECOND * MAX_VOICE_SECONDS,
+  "/api/photo": MAX_PHOTO_CHARS + 1_000,
+};
+
 type Deps = {
   complete: typeof complete;
   readProtocol: typeof readProtocol;
   writeRunLog: typeof writeRunLog;
   sendAlert: typeof sendAlert;
+  transcribe: typeof transcribe;
+  readPhoto: typeof readPhoto;
   board: Pick<TimerBoard, "start" | "forRun" | "take">;
   answerPress: (callbackId: string, text: string) => Promise<void>;
   telegram: { chatId: string | undefined; webhookSecret: string | undefined; ready: boolean };
@@ -35,8 +53,8 @@ type Deps = {
   labCode: string | undefined;
 };
 
-/** Routes that post into the lab's Telegram group or touch its Notion. */
-const LAB_ONLY = ["/api/alert", "/api/timers", "/api/notion/"];
+/** Routes that post into the lab's Telegram group, touch its Notion, or spend on voice and photos. */
+const LAB_ONLY = ["/api/alert", "/api/timers", "/api/notion/", "/api/voice", "/api/photo"];
 const MIN_LAB_CODE = 8;
 
 /** Constant-time match, so the code cannot be guessed a character at a time. */
@@ -55,6 +73,8 @@ export function defaultDeps(): Deps {
     readProtocol,
     writeRunLog,
     sendAlert,
+    transcribe,
+    readPhoto,
     board,
     answerPress: telegram.answer,
     telegram: {
@@ -76,6 +96,7 @@ function isKnown(err: unknown): err is Error {
     err instanceof LlmUnavailable ||
     err instanceof NotionUnavailable ||
     err instanceof TelegramUnavailable ||
+    err instanceof MediaUnavailable ||
     err instanceof ParseError ||
     err instanceof TimerLimit ||
     err instanceof DailyCapReached
@@ -95,10 +116,17 @@ export function createApp(deps: Deps = defaultDeps(), limits = new Limits(), now
     "/api/*",
     cors({ origin: "*", allowMethods: ["GET", "POST"], allowHeaders: ["content-type", "x-lab-code"] }),
   );
-  app.use(
-    "/api/*",
-    bodyLimit({ maxSize: 200 * 1024, onError: (c) => c.json({ error: "That request is too large." }, 413) }),
+  const tooLarge = bodyLimit({
+    maxSize: 200 * 1024,
+    onError: (c) => c.json({ error: "That request is too large." }, 413),
+  });
+  const mediaLimits = Object.fromEntries(
+    Object.entries(MEDIA_LIMITS).map(([path, maxSize]) => [
+      path,
+      bodyLimit({ maxSize, onError: (c) => c.json({ error: "That recording or photo is too large." }, 413) }),
+    ]),
   );
+  app.use("/api/*", (c, nextHandler) => (mediaLimits[c.req.path] ?? tooLarge)(c, nextHandler));
   app.use("/api/*", async (c, nextHandler) => {
     // Telegram's webhook carries its own secret and comes from Telegram's few shared addresses.
     const webhook = c.req.path === "/api/telegram/webhook";
@@ -118,8 +146,8 @@ export function createApp(deps: Deps = defaultDeps(), limits = new Limits(), now
     const guarded = c.req.method === "POST" && LAB_ONLY.some((p) => c.req.path.startsWith(p));
     if (guarded && !labCodeMatches(deps.labCode, c.req.header("x-lab-code"))) {
       const error = deps.labCode
-        ? "Enter the lab code in Setup to use Telegram and Notion."
-        : "The server has no lab code set, so Telegram and Notion are off.";
+        ? "Enter the lab code in Setup to use Telegram, Notion, voice notes and photos."
+        : "The server has no lab code set, so Telegram, Notion, voice notes and photos are off.";
       return c.json({ error }, 403);
     }
     await nextHandler();
@@ -182,6 +210,31 @@ export function createApp(deps: Deps = defaultDeps(), limits = new Limits(), now
     daily("alert", "Telegram alerts are paused until tomorrow.");
     await deps.sendAlert(parsed.data);
     return c.json({ ok: true });
+  });
+
+  // A voice note held on the glasses: WAV in, text out. The text becomes a note, never a step.
+  app.post("/api/voice", async (c) => {
+    const wav = new Uint8Array(await c.req.arrayBuffer());
+    const riff = new TextDecoder().decode(wav.subarray(0, 4)) === "RIFF";
+    const seconds = (wav.length - WAV_HEADER) / WAV_BYTES_PER_SECOND;
+    if (!riff) return c.json({ error: "Send the recording as WAV." }, 400);
+    if (seconds < MIN_VOICE_SECONDS) return c.json({ error: "That recording is too short." }, 400);
+    daily("voice", "Voice notes are paused until tomorrow. The hold still flags the step.");
+    return c.json({ text: await deps.transcribe(wav) });
+  });
+
+  // A photo of a printed protocol: the text comes back for the scientist to check against the
+  // paper, and only then goes through /api/parse and the guard like pasted text.
+  app.post("/api/photo", async (c) => {
+    const body = await c.req.json<{ image?: string }>().catch(() => ({}) as { image?: string });
+    const image = body.image ?? "";
+    if (image.length > MAX_PHOTO_CHARS) return c.json({ error: "That photo is too large." }, 413);
+    if (!PHOTO_DATA_URL.test(image)) return c.json({ error: "Send the photo as a JPEG, PNG or WebP." }, 400);
+    daily("photo", "Photo import is paused until tomorrow. Paste the text instead.");
+    const text = await deps.readPhoto(image);
+    if (text.length > MAX_PROTOCOL_CHARS)
+      return c.json({ error: "That page has too much text for one run." }, 400);
+    return c.json({ text });
   });
 
   // The server holds the timer and sends its alerts, so they arrive with the phone locked.

@@ -138,7 +138,7 @@ export const features = {
       title: "Run the Protocol With Your Gloves On",
       points: [
         "Tap for the next step, or check off the next tube or reagent",
-        "Hold to flag a deviation, swipe up to see the protocol sentence",
+        "Hold to speak a note into the step, swipe up to see the protocol sentence",
       ],
       chipsTitle: "Controls",
       chips: ["Ring or temple tap", "Context menu to end the run"],

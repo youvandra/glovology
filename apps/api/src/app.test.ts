@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createApp, labCodeMatches } from "./app";
 import { Limits } from "./limits";
 import { LlmUnavailable } from "./llm";
+import { MediaUnavailable } from "./media";
 import { blocksToText, NOTION_BATCH, notionId, runLogPlan } from "./notion-format";
 import { TimerBoard } from "./timers";
 
@@ -19,6 +20,8 @@ function base() {
     answerPress: vi.fn(async () => {}),
     telegram: { chatId: "-100", webhookSecret: "s3cret", ready: true },
     labCode: LAB,
+    transcribe: vi.fn(async () => "pellet looked loose, spun 2 min more"),
+    readPhoto: vi.fn(async () => "1. Add 200 µL buffer."),
   };
 }
 
@@ -123,7 +126,7 @@ describe("notion format", () => {
 });
 
 describe("limits", () => {
-  const small = () => new Limits({ parse: 1, notion_read: 1, run_log: 1, alert: 1 }, 3);
+  const small = () => new Limits({ parse: 1, notion_read: 1, run_log: 1, alert: 1, voice: 1, photo: 1 }, 3);
 
   it("falls back to the line splitter once the model's daily cap is used", async () => {
     const reply = JSON.stringify({ steps: [{ text: "Add 200 µL buffer", source: "Add 200 µL buffer." }] });
@@ -482,5 +485,76 @@ describe("lab code", () => {
     expect(labCodeMatches(undefined, "anything")).toBe(false);
     expect(labCodeMatches("short", "short")).toBe(false);
     expect(labCodeMatches(LAB, ` ${LAB} `)).toBe(true);
+  });
+});
+
+/** A WAV file of `seconds` of silence at 16 kHz, 16-bit mono. */
+function wav(seconds: number): Uint8Array<ArrayBuffer> {
+  const bytes = new Uint8Array(44 + Math.round(seconds * 32_000));
+  bytes.set(new TextEncoder().encode("RIFF"), 0);
+  return bytes;
+}
+
+const sendWav = (
+  app: ReturnType<typeof createApp>,
+  body: Uint8Array<ArrayBuffer>,
+  code: string | null = LAB,
+) =>
+  app.request("/api/voice", {
+    method: "POST",
+    body,
+    headers: { "content-type": "audio/wav", ...(code ? { "x-lab-code": code } : {}) },
+  });
+
+describe("POST /api/voice", () => {
+  it("returns the words of a held note", async () => {
+    const res = await sendWav(appWith("{}"), wav(3));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ text: "pellet looked loose, spun 2 min more" });
+  });
+
+  it("needs the lab code, since it spends", async () => {
+    expect((await sendWav(appWith("{}"), wav(3), null)).status).toBe(403);
+  });
+
+  it("refuses a recording that is not WAV, too short or too long", async () => {
+    const app = appWith("{}");
+    expect((await sendWav(app, new Uint8Array(40_000))).status).toBe(400);
+    expect((await sendWav(app, wav(0.1))).status).toBe(400);
+    expect((await sendWav(app, wav(16))).status).toBe(413);
+  });
+
+  it("says plainly when voice notes are off", async () => {
+    const app = createApp({
+      ...base(),
+      complete: vi.fn(),
+      readProtocol: vi.fn(),
+      writeRunLog: vi.fn(),
+      sendAlert: vi.fn(),
+      transcribe: vi.fn(async () => {
+        throw new MediaUnavailable("Voice notes are off on this server. The hold still flags the step.");
+      }),
+    });
+    const res = await sendWav(app, wav(2));
+    expect(res.status).toBe(503);
+    expect(((await res.json()) as { error: string }).error).toContain("off on this server");
+  });
+});
+
+describe("POST /api/photo", () => {
+  const JPEG = `data:image/jpeg;base64,${"A".repeat(400)}`;
+
+  it("returns the printed text for the scientist to check", async () => {
+    const res = await post(appWith("{}"), "/api/photo", { image: JPEG });
+    expect(await res.json()).toEqual({ text: "1. Add 200 µL buffer." });
+  });
+
+  it("refuses anything that is not an image data URL", async () => {
+    const res = await post(appWith("{}"), "/api/photo", { image: "https://example.com/p.jpg" });
+    expect(res.status).toBe(400);
+  });
+
+  it("needs the lab code", async () => {
+    expect((await post(appWith("{}"), "/api/photo", { image: JPEG }, null)).status).toBe(403);
   });
 });

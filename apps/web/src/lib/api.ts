@@ -62,6 +62,15 @@ export const api = {
   notionProtocol: (url: string) => post<{ title: string; text: string }>("/api/notion/protocol", { url }),
   runLog: (run: Run) => post<{ url: string }>("/api/notion/run-log", run),
   alert: (alert: TimerAlert) => post<{ ok: true }>("/api/alert", alert),
+  /** Words of a voice note held on the glasses. */
+  voice: (wav: Uint8Array<ArrayBuffer>) =>
+    request<{ text: string }>("/api/voice", {
+      method: "POST",
+      headers: { "content-type": "audio/wav" },
+      body: wav,
+    }).then((r) => r.text),
+  /** Text of a printed protocol from a photo (data URL), for the scientist to check. */
+  photo: (image: string) => post<{ text: string }>("/api/photo", { image }).then((r) => r.text),
   /** Hands a timer to the server, which sends its Telegram alerts with an "I've Got It" button. */
   holdTimer: (timer: HeldTimerRequest) => post<HeldTimer>("/api/timers", timer),
   heldTimers: (runId: string) =>

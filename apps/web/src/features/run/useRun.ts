@@ -7,6 +7,7 @@ import {
   back,
   type Effect,
   endRun,
+  formatClock,
   markTaken,
   next,
   type Result,
@@ -22,13 +23,19 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { MENU } from "../../glasses/input";
 import { getLens, type Lens } from "../../glasses/lens";
 import { TiltDetector } from "../../glasses/tilt";
-import { type LensMode, lensView } from "../../glasses/view";
+import { type LensMode, type LensView, lensView } from "../../glasses/view";
+import { VoiceClip } from "../../glasses/voice";
 import { api } from "../../lib/api";
 import { runStore } from "./store";
 
 const TICK_MS = 500;
-/** The note a long press on the glasses adds; the scientist adds the details from the phone. */
+/** The note a long press on the glasses adds when no words come with it. */
 export const FLAG_NOTE = "Deviation flagged on the lens";
+/** Prefix of a note spoken on the glasses, so the record shows where it came from. */
+export const VOICE_PREFIX = "Voice: ";
+
+/** Voice note state, shown on the lens footer while it lasts. */
+export type VoiceState = { phase: "idle" } | { phase: "listening"; since: number } | { phase: "saving" };
 /** How often the phone asks the server who took a held timer. */
 const TAKER_POLL_MS = 4_000;
 const SOURCE_VISIBLE_MS = 6_000;
@@ -58,6 +65,8 @@ export function useRun(title: string, steps: RunStep[], samples: number, resume?
   const runRef = useRef(run);
   const lastTick = useRef(Date.now());
   const [headDown, setHeadDown] = useState(false);
+  const [voice, setVoice] = useState<VoiceState>({ phase: "idle" });
+  const [voiceError, setVoiceError] = useState<string | null>(null);
   // Off the head, nothing is drawn; on again, every line is sent fresh.
   const [wearing, setWearing] = useState(true);
   const tiltRef = useRef(new TiltDetector());
@@ -155,7 +164,7 @@ export function useRun(title: string, steps: RunStep[], samples: number, resume?
       else apply(back);
     },
     startTimers: () => apply(startTimers),
-    note: (text: string) => apply((r, t) => addNote(r, text, t)),
+    note: (text: string, stepIndex?: number) => apply((r, t) => addNote(r, text, t, stepIndex)),
     undo: () => apply(undoNote),
     end: () => apply(endRun),
     showSource: () => {
@@ -221,13 +230,56 @@ export function useRun(title: string, steps: RunStep[], samples: number, resume?
     let off: (() => void) | undefined;
     let offImu: (() => void) | undefined;
     let offWear: (() => void) | undefined;
+    let offAudio: (() => void) | undefined;
+    let clip: VoiceClip | null = null;
+    let heldAt = 0;
     let cancelled = false;
+
+    // Hold: the step is flagged and the glasses mic records until release (or the length cap).
+    // A short hold, a refused mic or a failed transcription leaves the plain flag.
+    const startVoice = (lens: Lens) => {
+      if (clip) return;
+      clip = new VoiceClip();
+      heldAt = runRef.current.current;
+      setVoice({ phase: "listening", since: Date.now() });
+      lens.mic(true).then((ok) => {
+        if (!ok) stopVoice(lens);
+      });
+    };
+    const stopVoice = (lens: Lens) => {
+      const done = clip;
+      if (!done) return;
+      clip = null;
+      lens.mic(false);
+      const step = heldAt;
+      const wav = done.toWav();
+      const flag = () => actionsRef.current.note(FLAG_NOTE, step);
+      if (!wav) {
+        setVoice({ phase: "idle" });
+        flag();
+        return;
+      }
+      setVoice({ phase: "saving" });
+      api
+        .voice(wav)
+        .then((text) => {
+          setVoiceError(null);
+          if (text) actionsRef.current.note(`${VOICE_PREFIX}${text}`, step);
+          else flag();
+        })
+        .catch((e: unknown) => {
+          setVoiceError(e instanceof Error ? e.message : "The voice note was not saved.");
+          flag();
+        })
+        .finally(() => setVoice({ phase: "idle" }));
+    };
     getLens().then((lens) => {
       if (!lens || cancelled) return;
       lensRef.current = lens;
       setOnGlasses(true);
       off = lens.onAction((action) => {
         const a = actionsRef.current;
+        if (action.type === "release") return stopVoice(lens);
         // A tap while the lens is hidden only brings it back, and re-learns head-up.
         if (tiltRef.current.hidden && action.type !== "menu") {
           tiltRef.current.reset();
@@ -238,12 +290,15 @@ export function useRun(title: string, steps: RunStep[], samples: number, resume?
         else if (action.type === "back") a.back();
         else if (action.type === "timers") a.startTimers();
         else if (action.type === "source") a.showSource();
-        else if (action.type === "flag") a.note(FLAG_NOTE);
+        else if (action.type === "hold") startVoice(lens);
         else if (action.type === "menu") {
           if (action.id === MENU.startTimers) a.startTimers();
           if (action.id === MENU.undoNote) a.undo();
           if (action.id === MENU.endRun) a.end();
         }
+      });
+      offAudio = lens.onAudio((pcm) => {
+        if (clip && !clip.add(pcm)) stopVoice(lens);
       });
       offWear = lens.onWear((on) => {
         if (on) lens.invalidate();
@@ -259,6 +314,7 @@ export function useRun(title: string, steps: RunStep[], samples: number, resume?
       off?.();
       offImu?.();
       offWear?.();
+      offAudio?.();
     };
   }, []);
 
@@ -274,11 +330,11 @@ export function useRun(title: string, steps: RunStep[], samples: number, resume?
     runStore.save(run);
   }, [run]);
 
-  const view = lensView(run, now, headDown ? "hidden" : mode);
+  const view = withVoice(lensView(run, now, headDown ? "hidden" : mode), voice, now);
   const viewRef = useRef(view);
   viewRef.current = view;
   // Redraw only when a line changes; the key is the four lines joined.
-  const viewKey = `${view.header}\n${view.body}\n${view.next}\n${view.footer}`;
+  const viewKey = `${view.header}\n${view.body}\n${view.next}\n${view.footer}\n${view.plate?.done ?? ""}`;
   // biome-ignore lint/correctness/useExhaustiveDependencies: viewKey is the change signal for viewRef.
   useEffect(() => {
     if (!wearing) return;
@@ -299,5 +355,17 @@ export function useRun(title: string, steps: RunStep[], samples: number, resume?
     saving,
     retrySave,
     actions,
+    voice,
+    voiceError,
   };
+}
+
+/** While a voice note is recorded or saved, the footer says so and how to finish it. */
+function withVoice(view: LensView, voice: VoiceState, now: number): LensView {
+  if (voice.phase === "idle") return view;
+  const footer =
+    voice.phase === "listening"
+      ? `REC ${formatClock(now - voice.since)}  ·  Release to save note`
+      : "Saving voice note…";
+  return { ...view, footer };
 }

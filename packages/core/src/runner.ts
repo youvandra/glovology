@@ -179,12 +179,13 @@ export function startTimers(run: Run, now: number): Result {
   return same({ ...run, timers: [...run.timers, ...added] });
 }
 
-export function addNote(run: Run, text: string, now: number): Result {
+/** `stepIndex` pins a note to the step it was spoken at, when its text arrives a moment later. */
+export function addNote(run: Run, text: string, now: number, stepIndex = run.current): Result {
   const clean = text.trim();
   if (run.endedAt !== null || clean.length === 0) return same(run);
   const note: Note = {
     id: `n${run.notes.length + 1}-${now}`,
-    stepIndex: run.current,
+    stepIndex: Math.min(Math.max(stepIndex, 0), run.steps.length - 1),
     text: clean,
     at: now,
     undoUntil: now + UNDO_WINDOW_MS,

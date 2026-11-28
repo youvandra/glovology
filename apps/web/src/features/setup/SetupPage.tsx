@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Pill } from "../../components/Pill";
 import { Button } from "../../components/ui/Button";
 import { api, type ParseResult } from "../../lib/api";
 import { readLabCode, saveLabCode } from "../../lib/lab-code";
+import { photoFromEvenApp, shrinkFile } from "../../lib/photo";
 import { SAMPLE_PROTOCOL } from "./sample";
 
 type Props = {
@@ -14,7 +15,11 @@ export function SetupPage({ onParsed }: Props) {
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
   const [link, setLink] = useState("");
-  const [busy, setBusy] = useState<"import" | "check" | null>(null);
+  const [busy, setBusy] = useState<"import" | "photo" | "check" | null>(null);
+  /** The photo the text was read from; until the scientist confirms it, Check Steps waits. */
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [photoChecked, setPhotoChecked] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [labCode, setLabCode] = useState(readLabCode);
   const [labSaved, setLabSaved] = useState(() => readLabCode() !== "");
@@ -31,6 +36,29 @@ export function SetupPage({ onParsed }: Props) {
     } finally {
       setBusy(null);
     }
+  }
+
+  async function readPhoto(image: string | null) {
+    if (!image) return;
+    setBusy("photo");
+    setError(null);
+    try {
+      const read = await api.photo(image);
+      setPhoto(image);
+      setPhotoChecked(false);
+      setText(read);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function takePhoto() {
+    // In the Even app the camera opens there; in a browser the file picker offers the camera.
+    const fromApp = await photoFromEvenApp().catch(() => null);
+    if (fromApp) return readPhoto(fromApp);
+    fileRef.current?.click();
   }
 
   async function check() {
@@ -61,7 +89,7 @@ export function SetupPage({ onParsed }: Props) {
             Lab Code
           </label>
           <span className="text-app-label text-ink-3">
-            {labSaved ? "Saved on this phone" : "Needed for Notion and Telegram"}
+            {labSaved ? "Saved on this phone" : "Needed for Notion, Telegram, voice and photos"}
           </span>
         </div>
         <div className="flex gap-2">
@@ -110,6 +138,47 @@ export function SetupPage({ onParsed }: Props) {
 
       <div className="space-y-2">
         <div className="flex items-baseline justify-between">
+          <span className="font-mono text-site-tag uppercase text-ink-3">Printed Page</span>
+          <span className="text-app-label text-ink-3">Read by a model, checked by you</span>
+        </div>
+        <div className="flex gap-2">
+          <Button variant="quiet" className="flex-1" onClick={takePhoto} disabled={busy !== null}>
+            {busy === "photo" ? "Reading the page…" : "Take Photo"}
+          </Button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (file) shrinkFile(file).then(readPhoto, (err: Error) => setError(err.message));
+            }}
+          />
+        </div>
+        {photo && (
+          <div className="flex gap-3 rounded-control bg-sunken p-3">
+            <img src={photo} alt="The printed page" className="h-28 w-20 shrink-0 object-cover" />
+            <label className="flex items-start gap-2 text-app-body text-ink-2">
+              <input
+                type="checkbox"
+                checked={photoChecked}
+                onChange={(e) => setPhotoChecked(e.target.checked)}
+                className="mt-1"
+              />
+              <span>
+                The text below was read from this photo. I checked every number against the paper. Lines
+                marked [unclear] need fixing first.
+              </span>
+            </label>
+          </div>
+        )}
+      </div>
+
+      <div className="space-y-2">
+        <div className="flex items-baseline justify-between">
           <label htmlFor="title" className="font-mono text-site-tag uppercase text-ink-3">
             Title
           </label>
@@ -118,6 +187,7 @@ export function SetupPage({ onParsed }: Props) {
             onClick={() => {
               setTitle(SAMPLE_PROTOCOL.title);
               setText(SAMPLE_PROTOCOL.text);
+              setPhoto(null);
               setError(null);
             }}
             className="text-app-label font-medium text-accent hover:underline"
@@ -156,7 +226,15 @@ export function SetupPage({ onParsed }: Props) {
         </p>
       )}
 
-      <Button className="w-full" onClick={check} disabled={text.trim() === "" || busy !== null}>
+      <Button
+        className="w-full"
+        onClick={check}
+        disabled={
+          text.trim() === "" ||
+          busy !== null ||
+          (photo !== null && (!photoChecked || text.includes("[unclear]")))
+        }
+      >
         {busy === "check" ? "Splitting and checking…" : "Check Steps"}
       </Button>
     </section>

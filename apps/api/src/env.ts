@@ -15,6 +15,18 @@ export const env = {
     apiKey: read("LLM_API_KEY"),
     model: read("LLM_MODEL") ?? "deepseek-v4.1-flash",
   },
+  /**
+   * Voice notes and printed-protocol photos. Each stays off until its model is named, so nothing is
+   * spent by default. Both use the model service's key and address unless their own are set.
+   */
+  media: {
+    baseUrl: read("MEDIA_BASE_URL") ?? read("LLM_BASE_URL") ?? "https://ai.sumopod.com/v1",
+    apiKey: read("MEDIA_API_KEY") ?? read("LLM_API_KEY"),
+    /** Speech to text through POST /audio/transcriptions, e.g. whisper-1. */
+    sttModel: read("STT_MODEL"),
+    /** Image reading through chat completions with an image part. */
+    visionModel: read("VISION_MODEL"),
+  },
   notion: {
     token: read("NOTION_TOKEN"),
     /** Protocols are read only from this page and the pages under it. */

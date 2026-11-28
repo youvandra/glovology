@@ -2,7 +2,7 @@
 // so every route that reaches one of them is capped per client per minute and in total per day.
 // Counters live in memory: a restart resets them, which only ever loosens a cap for one day.
 
-export type Route = "parse" | "notion_read" | "run_log" | "alert";
+export type Route = "parse" | "notion_read" | "run_log" | "alert" | "voice" | "photo";
 
 /** Calls per UTC day across all clients. Model calls are the paid ones. */
 export const DAILY_CAPS: Record<Route, number> = {
@@ -10,6 +10,8 @@ export const DAILY_CAPS: Record<Route, number> = {
   notion_read: 300,
   run_log: 100,
   alert: 200,
+  voice: 300,
+  photo: 40,
 };
 
 /** Calls per client per rolling minute, any route. */

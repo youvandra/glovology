@@ -15,8 +15,8 @@ describe("toAction", () => {
     expect(toAction(text(OsEventTypeList.DOUBLE_CLICK_EVENT))).toEqual({ type: "back" });
     expect(toAction(text(OsEventTypeList.SCROLL_BOTTOM_EVENT))).toEqual({ type: "timers" });
     expect(toAction(text(OsEventTypeList.SCROLL_TOP_EVENT))).toEqual({ type: "source" });
-    expect(toAction(text(OsEventTypeList.LONG_PRESS_EVENT))).toEqual({ type: "flag" });
-    expect(toAction(text(OsEventTypeList.LONG_PRESS_RELEASE_EVENT))).toBeNull();
+    expect(toAction(text(OsEventTypeList.LONG_PRESS_EVENT))).toEqual({ type: "hold" });
+    expect(toAction(text(OsEventTypeList.LONG_PRESS_RELEASE_EVENT))).toEqual({ type: "release" });
   });
 
   it("ignores IMU reports and empty events", () => {

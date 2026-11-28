@@ -2,6 +2,7 @@
 // Outside the Even app (a plain browser) there is no bridge, and the phone preview is the lens.
 
 import {
+  AudioInputSource,
   CreateStartUpPageContainer,
   type EvenAppBridge,
   ImageContainerProperty,
@@ -20,6 +21,7 @@ import { type LensAction, MENU, toAction } from "./input";
 import { PLATE_HEIGHT, PLATE_WIDTH, type Plate, plateImage } from "./plate";
 import type { Vec } from "./tilt";
 import type { LensView } from "./view";
+import { pcmBytes } from "./voice";
 
 const BRIDGE_WAIT_MS = 2_500;
 /** About four lens lines of ~65 characters fit the step slot; half that beside the plate. */
@@ -146,6 +148,19 @@ export class Lens {
   onWear(handler: (wearing: boolean) => void): () => void {
     return this.bridge.onDeviceStatusChanged((status) => {
       if (status.isWearing !== undefined) handler(status.isWearing);
+    });
+  }
+
+  /** Glasses microphone on or off. Resolves false when the host refuses. */
+  mic(open: boolean): Promise<boolean> {
+    return this.bridge.audioControl(open, AudioInputSource.Glasses).catch(() => false);
+  }
+
+  /** Forwards each chunk of glasses microphone PCM while the mic is on. */
+  onAudio(handler: (pcm: Uint8Array) => void): () => void {
+    return this.bridge.onEvenHubEvent((event) => {
+      const pcm = event.audioEvent ? pcmBytes(event.audioEvent.audioPcm) : null;
+      if (pcm && pcm.length > 0) handler(pcm);
     });
   }
 
