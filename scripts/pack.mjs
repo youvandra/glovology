@@ -34,6 +34,7 @@ writeFileSync(out, `${JSON.stringify(manifest, null, 2)}\n`);
 
 // The landing page's images only serve the website; the glasses package leaves them out.
 rmSync("apps/web/dist/landing", { recursive: true, force: true });
+rmSync("apps/web/dist/og.png", { force: true });
 run("npx", ["evenhub", "pack", out, "apps/web/dist", "-o", "glovology.ehpk"]);
 console.log(
   `Packed glovology.ehpk (version ${manifest.version}, API ${api || "none: on-device guard only"})`,
