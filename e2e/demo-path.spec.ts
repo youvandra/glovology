@@ -1,8 +1,9 @@
 import { expect, test } from "@playwright/test";
 
 // The main path a first-time user takes, on the build with no server: the guard runs on the phone.
+// The bare site opens the landing page, so the companion is opened by its route.
 test("sample protocol goes from review to a run", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/#/");
   await page.getByRole("button", { name: "Load Sample Protocol" }).click();
   await expect(page.getByLabel("Title")).toHaveValue("Plasmid miniprep");
   await page.getByRole("button", { name: "Check Steps" }).click();
@@ -26,4 +27,15 @@ test("an unfinished run comes back after a reload", async ({ page }) => {
   await page.reload();
   await expect(lens).toContainText("STEP 2/10");
   await expect(page.getByText("Picked up where the run was left.")).toBeVisible();
+});
+
+test("a batch run walks the master mix one reagent per tap", async ({ page }) => {
+  await page.goto("/?sample=pcr-run&n=8");
+  const lens = page.getByRole("img", { name: /^Lens:/ });
+  await expect(lens).toContainText("Next: master mix x9, 6 reagents");
+  await page.getByRole("button", { name: "Next Step" }).click();
+  await expect(lens).toContainText("MIX x9 (8 + 1 spare)");
+  await expect(lens).toContainText("REAGENT 1/6");
+  await page.getByRole("button", { name: "Check Off" }).click();
+  await expect(lens).toContainText("REAGENT 2/6");
 });
