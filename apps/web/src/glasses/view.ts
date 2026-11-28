@@ -183,5 +183,5 @@ function footerFor(run: Run, now: number, checklist: Checklist | null): string {
   const step = run.steps[run.current];
   const first = step?.timers[0];
   if (first) return `Swipe down to start ${first.label}`;
-  return run.current < run.steps.length - 1 ? "Tap: next  ·  Hold: note" : "Tap menu to end run";
+  return run.current < run.steps.length - 1 ? "Tap: next  ·  Hold: flag" : "Tap menu to end run";
 }

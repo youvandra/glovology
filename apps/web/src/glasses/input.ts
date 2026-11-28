@@ -9,8 +9,7 @@ export type LensAction =
   | { type: "back" }
   | { type: "timers" }
   | { type: "source" }
-  | { type: "talk_start" }
-  | { type: "talk_end" }
+  | { type: "flag" }
   | { type: "menu"; id: number };
 
 export const MENU = { startTimers: 1, undoNote: 2, endRun: 3 } as const;
@@ -30,10 +29,9 @@ export function toAction(event: EvenHubEvent): LensAction | null {
       return { type: "timers" };
     case OsEventTypeList.SCROLL_TOP_EVENT:
       return { type: "source" };
+    // Hold flags a deviation at once, hands still gloved; the details go in from the phone.
     case OsEventTypeList.LONG_PRESS_EVENT:
-      return { type: "talk_start" };
-    case OsEventTypeList.LONG_PRESS_RELEASE_EVENT:
-      return { type: "talk_end" };
+      return { type: "flag" };
     default:
       return null;
   }

@@ -79,6 +79,18 @@ export class Lens {
     });
   }
 
+  /** Reports when the glasses go on or come off the head. */
+  onWear(handler: (wearing: boolean) => void): () => void {
+    return this.bridge.onDeviceStatusChanged((status) => {
+      if (status.isWearing !== undefined) handler(status.isWearing);
+    });
+  }
+
+  /** Forgets what is on the lens, so the next draw sends every line again. */
+  invalidate(): void {
+    this.shown = null;
+  }
+
   /** Turns on IMU reports and forwards each sample. Returns a function that turns them off. */
   onImu(handler: (sample: Vec) => void): () => void {
     const off = this.bridge.onEvenHubEvent((event) => {

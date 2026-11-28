@@ -26,6 +26,8 @@ import { api } from "../../lib/api";
 import { runStore } from "./store";
 
 const TICK_MS = 500;
+/** The note a long press on the glasses adds; the scientist adds the details from the phone. */
+export const FLAG_NOTE = "Deviation flagged on the lens";
 /** How often the phone asks the server who took a held timer. */
 const TAKER_POLL_MS = 4_000;
 const SOURCE_VISIBLE_MS = 6_000;
@@ -55,6 +57,8 @@ export function useRun(title: string, steps: RunStep[], samples: number, resume?
   const runRef = useRef(run);
   const lastTick = useRef(Date.now());
   const [headDown, setHeadDown] = useState(false);
+  // Off the head, nothing is drawn; on again, every line is sent fresh.
+  const [wearing, setWearing] = useState(true);
   const tiltRef = useRef(new TiltDetector());
   const lensRef = useRef<Lens | null>(null);
 
@@ -209,6 +213,7 @@ export function useRun(title: string, steps: RunStep[], samples: number, resume?
   useEffect(() => {
     let off: (() => void) | undefined;
     let offImu: (() => void) | undefined;
+    let offWear: (() => void) | undefined;
     let cancelled = false;
     getLens().then((lens) => {
       if (!lens || cancelled) return;
@@ -226,11 +231,16 @@ export function useRun(title: string, steps: RunStep[], samples: number, resume?
         else if (action.type === "back") a.back();
         else if (action.type === "timers") a.startTimers();
         else if (action.type === "source") a.showSource();
+        else if (action.type === "flag") a.note(FLAG_NOTE);
         else if (action.type === "menu") {
           if (action.id === MENU.startTimers) a.startTimers();
           if (action.id === MENU.undoNote) a.undo();
           if (action.id === MENU.endRun) a.end();
         }
+      });
+      offWear = lens.onWear((on) => {
+        if (on) lens.invalidate();
+        setWearing(on);
       });
       const tilt = tiltRef.current;
       offImu = lens.onImu((sample) => {
@@ -241,6 +251,7 @@ export function useRun(title: string, steps: RunStep[], samples: number, resume?
       cancelled = true;
       off?.();
       offImu?.();
+      offWear?.();
     };
   }, []);
 
@@ -263,8 +274,9 @@ export function useRun(title: string, steps: RunStep[], samples: number, resume?
   const viewKey = `${view.header}\n${view.body}\n${view.next}\n${view.footer}`;
   // biome-ignore lint/correctness/useExhaustiveDependencies: viewKey is the change signal for viewRef.
   useEffect(() => {
+    if (!wearing) return;
     lensRef.current?.draw(viewRef.current).catch(() => setOnGlasses(false));
-  }, [viewKey, onGlasses]);
+  }, [viewKey, onGlasses, wearing]);
 
   const retrySave = () => saveLog(runRef.current);
   return {
