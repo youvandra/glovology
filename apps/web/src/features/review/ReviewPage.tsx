@@ -20,6 +20,8 @@ type Props = {
   initial: GuardedStep[];
   mode: "model" | "offline";
   note?: string;
+  /** The guard demo: one number was changed on purpose. */
+  demo?: boolean;
   onBack: () => void;
   onStart: (steps: RunStep[], samples: number) => void;
 };
@@ -36,8 +38,10 @@ const label = { ok: "Checked", flagged: "Confirm", blocked: "Blocked" } as const
 
 // One approval at the desk. Blocked steps are edited here and re-checked on the spot; flagged
 // steps need a tick. Nothing on this page can reach the lens until every step passes.
-export function ReviewPage({ title, protocol, initial, mode, note, onBack, onStart }: Props) {
+export function ReviewPage({ title, protocol, initial, mode, demo, onBack, onStart }: Props) {
   const [steps, setSteps] = useState(initial);
+  /** Steps opened for editing; blocked steps are always open. */
+  const [editing, setEditing] = useState<Set<number>>(new Set());
   const [confirmed, setConfirmed] = useState<Set<number>>(new Set());
   const [samples, setSamples] = useState(1);
   const [scales, setScales] = useState<Record<number, StepScale>>(() =>
@@ -108,8 +112,12 @@ export function ReviewPage({ title, protocol, initial, mode, note, onBack, onSta
           </span>
         </label>
         {mode === "offline" && (
-          <p className="text-app-label text-ink-3">
-            Split line by line without a model{note ? `: ${note}` : "."}
+          <p className="text-app-label text-ink-3">Split line by line, with no model.</p>
+        )}
+        {demo && (
+          <p className="mt-2 rounded-control border border-danger/40 bg-sunken p-3 text-app-body text-ink-2">
+            This sample has one number changed on purpose, the kind of slip a model makes while rewriting a
+            step. The guard blocked it. Fix the step to match its source to start the run.
           </p>
         )}
       </header>
@@ -123,7 +131,7 @@ export function ReviewPage({ title, protocol, initial, mode, note, onBack, onSta
                 {label[step.status]}
               </span>
             </div>
-            {step.status === "blocked" ? (
+            {step.status === "blocked" || editing.has(step.index) ? (
               <input
                 aria-label={`Step ${step.index + 1} text`}
                 defaultValue={step.text}
@@ -131,9 +139,22 @@ export function ReviewPage({ title, protocol, initial, mode, note, onBack, onSta
                 className="mt-2 h-11 w-full rounded-control border border-danger/50 bg-surface px-3 text-app-body"
               />
             ) : (
-              <p className="mt-2 text-app-body font-medium">{step.text}</p>
+              <div className="mt-2 flex items-start justify-between gap-3">
+                <p className="text-app-body font-medium">{step.text}</p>
+                <button
+                  type="button"
+                  onClick={() => setEditing((e) => new Set(e).add(step.index))}
+                  className="shrink-0 text-app-label font-medium text-accent hover:underline"
+                >
+                  Edit
+                </button>
+              </div>
             )}
-            <p className="mt-2 text-app-label text-ink-3">Source: {step.source}</p>
+            {step.text.trim() === step.source.trim() ? (
+              <p className="mt-2 text-app-label text-ink-3">Matches the protocol word for word</p>
+            ) : (
+              <p className="mt-2 text-app-label text-ink-3">Protocol says: {step.source}</p>
+            )}
             {samples > 1 && (
               <div className="mt-3 space-y-2">
                 <fieldset className="flex gap-1">
@@ -194,12 +215,24 @@ export function ReviewPage({ title, protocol, initial, mode, note, onBack, onSta
                   checked={confirmed.has(step.index)}
                   onChange={() => toggle(step.index)}
                 />
-                I checked this against the protocol
+                Value is correct as written
               </label>
             )}
           </li>
         ))}
       </ol>
+
+      <div className="rounded-card border border-line bg-surface p-4">
+        <p className="font-mono text-site-tag uppercase text-ink-3">On the glasses</p>
+        <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-app-body">
+          <dt className="font-medium">Tap</dt>
+          <dd className="text-ink-2">Check off a tube, start the timer, or go to the next step</dd>
+          <dt className="font-medium">Double Tap</dt>
+          <dd className="text-ink-2">Undo the last 5 seconds, or go back a step</dd>
+          <dt className="font-medium">Hold</dt>
+          <dd className="text-ink-2">Record a voice note on this step</dd>
+        </dl>
+      </div>
 
       <div className="sticky bottom-0 -mx-4 border-t border-line bg-canvas/95 px-4 py-3 backdrop-blur">
         <Button

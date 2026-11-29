@@ -98,9 +98,22 @@ export function NotionConnect({
           Disconnect Notion
         </Button>
       ) : (
-        <Button variant="quiet" className="w-full" onClick={connect} disabled={pair !== null}>
-          {pair ? "Waiting for Notion…" : "Connect Notion"}
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="quiet" className="flex-1" onClick={connect} disabled={pair !== null}>
+            {pair ? "Waiting for Notion…" : "Connect Notion"}
+          </Button>
+          {pair && (
+            <Button
+              variant="quiet"
+              onClick={() => {
+                notionConnection.setPending(null);
+                setPair(null);
+              }}
+            >
+              Cancel
+            </Button>
+          )}
+        </div>
       )}
       {error && <p className="text-app-label text-danger">{error}</p>}
     </div>

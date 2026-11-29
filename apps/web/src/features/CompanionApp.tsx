@@ -6,15 +6,16 @@ import { Wordmark } from "../components/Wordmark";
 import { getLens } from "../glasses/lens";
 import { idleView } from "../glasses/view";
 import { api, type ParseResult } from "../lib/api";
+import { resetScroll } from "../lib/motion";
 import { ReviewPage } from "./review/ReviewPage";
 import { RunPage } from "./run/RunPage";
 import { runStore } from "./run/store";
 import { SetupPage } from "./setup/SetupPage";
-import { sampleRequest } from "./setup/sample";
+import { plantSlip, SAMPLE_PROTOCOL, sampleRequest } from "./setup/sample";
 
 type Phase =
   | { name: "setup" }
-  | { name: "review"; title: string; protocol: string; result: ParseResult }
+  | { name: "review"; title: string; protocol: string; result: ParseResult; demo?: boolean }
   | { name: "run"; title: string; steps: RunStep[]; samples: number; resume?: Run };
 
 // The page the Even app opens on the phone. Setup and review happen here at the desk; during the
@@ -22,6 +23,24 @@ type Phase =
 export function CompanionApp() {
   const [phase, setPhase] = useState<Phase>({ name: "setup" });
   const sampleAsked = useRef(false);
+
+  // Each phase opens at its top.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs on the phase change itself
+  useEffect(() => {
+    resetScroll();
+  }, [phase.name]);
+
+  /** The guard demo: the sample with one planted slip, opened in review. */
+  function openGuardDemo() {
+    const { title, text } = SAMPLE_PROTOCOL;
+    api
+      .parse(text)
+      .then((result) => {
+        const steps = plantSlip(result.steps, text);
+        setPhase({ name: "review", title, protocol: text, result: { ...result, steps }, demo: true });
+      })
+      .catch(() => undefined);
+  }
 
   // Before the run the lens says what is happening on the phone; during the run useRun owns it.
   const idleTitle = phase.name === "review" ? phase.title : undefined;
@@ -36,12 +55,14 @@ export function CompanionApp() {
 
   // An unfinished run comes back first. Otherwise `?sample` opens the sample protocol and
   // `?sample=run` also starts a clean run.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once at startup by design
   useEffect(() => {
     if (sampleAsked.current) return;
     sampleAsked.current = true;
     function openSample() {
       const request = sampleRequest(window.location.search);
       if (!request) return;
+      if (request.open === "guard") return openGuardDemo();
       const { title, text } = request.protocol;
       api
         .parse(text)
@@ -97,10 +118,14 @@ export function CompanionApp() {
         </div>
       </header>
       <main className="mx-auto w-full max-w-xl space-y-8 px-4 pt-6 pb-10">
-        {phase.name !== "run" && <LensPreview view={idleView(phase.name, idleTitle)} live={onGlasses} />}
+        {/* Setup shows the lens only when glasses are on; it would only say "waiting" otherwise. */}
+        {(phase.name === "review" || (phase.name === "setup" && onGlasses)) && (
+          <LensPreview view={idleView(phase.name, idleTitle)} live={onGlasses} />
+        )}
         {phase.name === "setup" && (
           <SetupPage
             onParsed={(title, protocol, result) => setPhase({ name: "review", title, protocol, result })}
+            onSample={openGuardDemo}
           />
         )}
         {phase.name === "review" && (
@@ -110,6 +135,7 @@ export function CompanionApp() {
             initial={phase.result.steps}
             mode={phase.result.mode}
             note={phase.result.note}
+            demo={phase.demo}
             onBack={() => setPhase({ name: "setup" })}
             onStart={(steps, samples) => setPhase({ name: "run", title: phase.title, steps, samples })}
           />

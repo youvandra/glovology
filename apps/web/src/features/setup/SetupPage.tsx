@@ -6,14 +6,15 @@ import { readLabCode, saveLabCode } from "../../lib/lab-code";
 import { notionConnection } from "../../lib/notion-connection";
 import { photoFromEvenApp, shrinkFile } from "../../lib/photo";
 import { NotionConnect } from "./NotionConnect";
-import { SAMPLE_PROTOCOL } from "./sample";
 
 type Props = {
   onParsed: (title: string, protocol: string, result: ParseResult) => void;
+  /** Opens the sample in review, with one planted slip for the guard to catch. */
+  onSample: () => void;
 };
 
 // At the desk, before gloves: bring the protocol in and let Glovology split and check it.
-export function SetupPage({ onParsed }: Props) {
+export function SetupPage({ onParsed, onSample }: Props) {
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
   const [link, setLink] = useState("");
@@ -85,6 +86,13 @@ export function SetupPage({ onParsed }: Props) {
         <p className="mt-1 text-app-body text-ink-2">
           Bring in the protocol before you glove up. Every number on the lens will be checked against it.
         </p>
+        <button
+          type="button"
+          onClick={onSample}
+          className="mt-3 text-app-body font-medium text-accent hover:underline"
+        >
+          No protocol at hand? Try the Sample →
+        </button>
       </header>
 
       <NotionConnect onChange={setOwnNotion} />
@@ -196,24 +204,6 @@ export function SetupPage({ onParsed }: Props) {
       >
         {busy === "check" ? "Splitting and checking…" : "Check Steps"}
       </Button>
-
-      <div className="space-y-3 border-t border-line pt-6">
-        <p className="text-app-body text-ink-2">
-          No protocol at hand? Load the sample, a plasmid miniprep, and walk it through.
-        </p>
-        <Button
-          variant="quiet"
-          className="w-full"
-          onClick={() => {
-            setTitle(SAMPLE_PROTOCOL.title);
-            setText(SAMPLE_PROTOCOL.text);
-            setPhoto(null);
-            setError(null);
-          }}
-        >
-          Load Sample Protocol
-        </Button>
-      </div>
 
       <details className="border-t border-line pt-6">
         <summary className="cursor-pointer font-mono text-site-tag uppercase text-ink-3">Lab Server</summary>

@@ -67,20 +67,29 @@ export function idleView(phase: "setup" | "review", title?: string): LensView {
   };
 }
 
-export function lensView(run: Run, now: number): LensView {
-  return forLens(rawLensView(run, now));
+/** Where the ended run's log stands, so the lens says the truth about it. */
+export type SaveState = "saved" | "saving" | "unsaved";
+
+const SAVE_FOOTER: Record<SaveState, string> = {
+  saved: "Saved to Notion",
+  saving: "Saving to Notion",
+  unsaved: "Log not saved yet. Check your phone",
+};
+
+export function lensView(run: Run, now: number, save: SaveState = "unsaved"): LensView {
+  return forLens(rawLensView(run, now, save));
 }
 
-function rawLensView(run: Run, now: number): LensView {
+function rawLensView(run: Run, now: number, save: SaveState): LensView {
   const total = run.steps.length;
   const step = run.steps[run.current];
 
   if (run.endedAt !== null) {
     return {
       header: `DONE  ${run.protocolTitle}`,
-      body: `Run complete in ${formatClock(run.endedAt - run.startedAt)}.\n${run.notes.length} notes recorded.`,
+      body: `Run complete in ${formatClock(run.endedAt - run.startedAt)}.\n${run.notes.length} ${run.notes.length === 1 ? "note" : "notes"} recorded.`,
       next: "",
-      footer: "Log is on your phone",
+      footer: SAVE_FOOTER[save],
     };
   }
 

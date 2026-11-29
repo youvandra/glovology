@@ -2,12 +2,13 @@ import { expect, test } from "@playwright/test";
 
 // The main path a first-time user takes, on the build with no server: the guard runs on the phone.
 // The bare site opens the landing page, so the companion is opened by its route.
-test("sample protocol goes from review to a run", async ({ page }) => {
+test("the sample shows the guard block a planted slip, then runs once it is fixed", async ({ page }) => {
   await page.goto("/#/");
-  await page.getByRole("button", { name: "Load Sample Protocol" }).click();
-  await expect(page.getByLabel("Title")).toHaveValue("Plasmid miniprep");
-  await page.getByRole("button", { name: "Check Steps" }).click();
+  await page.getByRole("button", { name: /Try the Sample/ }).click();
 
+  await expect(page.getByText("10 steps · 9 checked · 0 to confirm · 1 blocked")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Approve and Start Run" })).toHaveCount(0);
+  await page.getByLabel("Step 2 text").fill("Resuspend the pellet in 250 µL resuspension buffer.");
   await expect(page.getByText("10 steps · 10 checked · 0 to confirm · 0 blocked")).toBeVisible();
   await page.getByRole("button", { name: "Approve and Start Run" }).click();
 

@@ -88,6 +88,8 @@ describe("lensView", () => {
     const run = startRun("r", "Miniprep", steps, T0);
     const ended = endRun(run, T0 + 65_000).run;
     expect(lensView(ended, T0 + 65_000).body).toBe("Run complete in 1:05.\n0 notes recorded.");
+    expect(lensView(ended, T0 + 65_000).footer).toBe("Log not saved yet. Check your phone");
+    expect(lensView(ended, T0 + 65_000, "saved").footer).toBe("Saved to Notion");
   });
 });
 

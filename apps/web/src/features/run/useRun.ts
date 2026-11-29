@@ -1,3 +1,5 @@
+import { readLabCode } from "../../lib/lab-code";
+import { notionConnection } from "../../lib/notion-connection";
 // Drives one run: the clock, glasses input, the lens and the Notion log.
 // The run itself lives in @app/core/runner; this hook only wires it to the outside world.
 
@@ -41,6 +43,8 @@ export function useRun(title: string, steps: RunStep[], samples: number, resume?
   const [onGlasses, setOnGlasses] = useState(false);
   const [logUrl, setLogUrl] = useState<string | null>(null);
   const [logError, setLogError] = useState<string | null>(null);
+  /** No Notion to save to yet: the end screen asks to connect instead of showing a failure. */
+  const [needsNotion, setNeedsNotion] = useState(false);
   const runRef = useRef(run);
   const lastTick = useRef(Date.now());
   const [voice, setVoice] = useState<VoiceState>({ phase: "idle" });
@@ -53,8 +57,11 @@ export function useRun(title: string, steps: RunStep[], samples: number, resume?
   const [saving, setSaving] = useState(false);
   const logged = useRef(false);
   const saveLog = useCallback((ended: Run) => {
-    setSaving(true);
     setLogError(null);
+    const canSave = notionConnection.read() !== null || readLabCode() !== "";
+    setNeedsNotion(!canSave);
+    if (!canSave) return;
+    setSaving(true);
     api
       .runLog(ended)
       .then((r) => {
@@ -78,8 +85,10 @@ export function useRun(title: string, steps: RunStep[], samples: number, resume?
   const handleEffects = useCallback(
     (effects: Effect[]) => {
       for (const effect of effects) {
-        if (effect.type === "timer_warning") buzz([200]);
-        if (effect.type === "timer_done") buzz([300, 150, 300, 150, 300]);
+        // After End Run, leftover timers stay silent.
+        const live = runRef.current.endedAt === null;
+        if (live && effect.type === "timer_warning") buzz([200]);
+        if (live && effect.type === "timer_done") buzz([300, 150, 300, 150, 300]);
         if (effect.type === "run_ended") saveLog(effect.run);
       }
     },
@@ -209,7 +218,8 @@ export function useRun(title: string, steps: RunStep[], samples: number, resume?
     runStore.save(run);
   }, [run]);
 
-  const view = withVoice(lensView(run, now), voice, now);
+  const saveState = logUrl ? "saved" : saving ? "saving" : "unsaved";
+  const view = withVoice(lensView(run, now, saveState), voice, now);
   const viewRef = useRef(view);
   viewRef.current = view;
   // Redraw only when a line changes; the key is the four lines joined.
@@ -228,6 +238,7 @@ export function useRun(title: string, steps: RunStep[], samples: number, resume?
     onGlasses,
     logUrl,
     logError,
+    needsNotion,
     saving,
     retrySave,
     actions,

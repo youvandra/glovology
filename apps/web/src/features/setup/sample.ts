@@ -1,3 +1,5 @@
+import { type GuardedStep, guardStep } from "@app/core/guard";
+
 // A sample protocol so a first run needs nothing from the user. Written for Glovology in the
 // common alkaline-lysis miniprep shape; every quantity is one the guard can check.
 
@@ -33,7 +35,8 @@ export const PCR_PROTOCOL = {
 const SAMPLES = { miniprep: SAMPLE_PROTOCOL, pcr: PCR_PROTOCOL } as const;
 
 export type SampleRequest = {
-  open: "load" | "run";
+  /** load = review it, run = start it, guard = review it with one planted slip. */
+  open: "load" | "run" | "guard";
   protocol: { title: string; text: string };
   /** Samples to run for, from `n`; 1 when absent. */
   samples: number;
@@ -52,7 +55,26 @@ export function sampleRequest(search: string): SampleRequest | null {
   if (value === null) return null;
   const [name, open] = value.split("-");
   const run = value === "run" || open === "run";
+  const guard = value === "guard";
   const protocol = name === "pcr" ? SAMPLES.pcr : SAMPLES.miniprep;
   const n = Number.parseInt(params.get("n") ?? "1", 10);
-  return { open: run ? "run" : "load", protocol, samples: Number.isFinite(n) && n > 1 ? Math.min(n, 96) : 1 };
+  return {
+    open: guard ? "guard" : run ? "run" : "load",
+    protocol,
+    samples: Number.isFinite(n) && n > 1 ? Math.min(n, 96) : 1,
+  };
+}
+
+/** The slip the guard demo plants: the kind of one-digit change a model makes while rewriting. */
+export const PLANTED_SLIP = { from: "250 µL", to: "25 µL" } as const;
+
+/**
+ * The guard demo: the first step whose protocol sentence says 250 µL now says 25 µL, re-checked
+ * by the same guard, so the sample shows a blocked step to fix before the run can start.
+ */
+export function plantSlip(steps: GuardedStep[], protocol: string): GuardedStep[] {
+  const target = steps.find((s) => s.text.includes(PLANTED_SLIP.from));
+  if (!target) return steps;
+  const text = target.text.replace(PLANTED_SLIP.from, PLANTED_SLIP.to);
+  return steps.map((s) => (s === target ? guardStep({ text, source: s.source }, protocol, s.index) : s));
 }

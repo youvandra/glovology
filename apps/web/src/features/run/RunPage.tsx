@@ -1,9 +1,8 @@
 import { notesForVisit, runRecordText } from "@app/core/record";
 import { activeTimers, formatClock, itemsLeft, type Run, type RunStep, timerDue } from "@app/core/runner";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { LensPreview } from "../../components/LensPreview";
 import { Button } from "../../components/ui/Button";
-import { notionConnection } from "../../lib/notion-connection";
 import { NotionConnect } from "../setup/NotionConnect";
 import { runStore } from "./store";
 import { useRun } from "./useRun";
@@ -13,12 +12,8 @@ type Props = { title: string; steps: RunStep[]; samples: number; resume?: Run; o
 // The phone during a run: a mirror of the lens, the same controls as the ring, and the record
 // as it is written. Gloved hands use the ring; this page is for whoever is beside the bench.
 export function RunPage({ title, steps, samples, resume, onDone }: Props) {
-  const { run, now, view, onGlasses, logUrl, logError, saving, retrySave, actions, voiceError } = useRun(
-    title,
-    steps,
-    samples,
-    resume,
-  );
+  const { run, now, view, onGlasses, logUrl, logError, needsNotion, saving, retrySave, actions, voiceError } =
+    useRun(title, steps, samples, resume);
   const [draft, setDraft] = useState("");
   const [copied, setCopied] = useState(false);
   const copyRecord = () => {
@@ -32,6 +27,13 @@ export function RunPage({ title, steps, samples, resume, onDone }: Props) {
     runStore.clear().finally(onDone);
   };
   const ended = run.endedAt !== null;
+  // End Run asks twice: the first press arms it for 3 seconds.
+  const [arming, setArming] = useState(false);
+  useEffect(() => {
+    if (!arming) return;
+    const t = setTimeout(() => setArming(false), 3000);
+    return () => clearTimeout(t);
+  }, [arming]);
 
   return (
     <section className="space-y-5">
@@ -72,33 +74,39 @@ export function RunPage({ title, steps, samples, resume, onDone }: Props) {
         </form>
       )}
 
-      <div className="rounded-card border border-line bg-surface p-4">
-        <h2 className="font-mono text-site-tag uppercase text-ink-3">Timers</h2>
-        {run.timers.length === 0 ? (
-          <p className="mt-2 text-app-body text-ink-3">No timer running.</p>
-        ) : (
-          <ul className="mt-2 space-y-1 text-app-body">
-            {activeTimers(run).map((t) => (
-              <li key={t.id} className="flex justify-between">
-                <span>
-                  Step {t.stepIndex + 1}: {t.label}
-                </span>
-                <span className="num font-medium">{formatClock(t.endsAt - now)}</span>
-              </li>
-            ))}
-            {run.timers
-              .filter((t) => t.done)
-              .map((t) => (
-                <li key={t.id} className="flex justify-between text-ink-3">
+      {ended && (
+        <EndCard {...{ logUrl, logError, needsNotion, saving, retrySave, copyRecord, copied, newRun }} />
+      )}
+
+      {!ended && (
+        <div className="rounded-card border border-line bg-surface p-4">
+          <h2 className="font-mono text-site-tag uppercase text-ink-3">Timers</h2>
+          {run.timers.length === 0 ? (
+            <p className="mt-2 text-app-body text-ink-3">No timer running.</p>
+          ) : (
+            <ul className="mt-2 space-y-1 text-app-body">
+              {activeTimers(run).map((t) => (
+                <li key={t.id} className="flex justify-between">
                   <span>
                     Step {t.stepIndex + 1}: {t.label}
                   </span>
-                  <span>Done</span>
+                  <span className="num font-medium">{formatClock(t.endsAt - now)}</span>
                 </li>
               ))}
-          </ul>
-        )}
-      </div>
+              {run.timers
+                .filter((t) => t.done)
+                .map((t) => (
+                  <li key={t.id} className="flex justify-between text-ink-3">
+                    <span>
+                      Step {t.stepIndex + 1}: {t.label}
+                    </span>
+                    <span>Done</span>
+                  </li>
+                ))}
+            </ul>
+          )}
+        </div>
+      )}
 
       <div className="rounded-card border border-line bg-surface p-4">
         <h2 className="font-mono text-site-tag uppercase text-ink-3">Record</h2>
@@ -120,44 +128,17 @@ export function RunPage({ title, steps, samples, resume, onDone }: Props) {
         </ol>
       </div>
 
-      {ended ? (
-        <div className="space-y-2">
-          {logUrl && (
-            <a
-              href={logUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="block text-app-body text-accent underline"
-            >
-              Open the run log in Notion
-            </a>
-          )}
-          {saving && <p className="text-app-body text-ink-3">Saving the run log…</p>}
-          {logError && !saving && (
-            <>
-              <p className="text-app-body text-danger">Run log not saved: {logError}</p>
-              <p className="text-app-label text-ink-3">
-                The record stays on this phone until it is saved, or until New Run.
-              </p>
-              {/* No Notion yet: connect here, and the log saves as soon as it is connected. */}
-              {!notionConnection.read() && <NotionConnect onConnected={retrySave} />}
-            </>
-          )}
-          <div className="grid grid-cols-2 gap-2">
-            <Button variant="quiet" onClick={retrySave} disabled={saving || logUrl !== null}>
-              Retry Save
-            </Button>
-            <Button variant="quiet" onClick={copyRecord}>
-              {copied ? "Copied" : "Copy Record"}
-            </Button>
-          </div>
-          <Button variant="quiet" className="w-full" onClick={newRun}>
-            New Run
-          </Button>
-        </div>
-      ) : (
-        <Button variant="danger" className="w-full" onClick={actions.end}>
-          End Run
+      {!ended && (
+        <Button
+          variant="danger"
+          className="w-full"
+          onClick={() => {
+            if (!arming) return setArming(true);
+            setArming(false);
+            actions.end();
+          }}
+        >
+          {arming ? "Tap Again to End" : "End Run"}
         </Button>
       )}
     </section>
@@ -169,4 +150,66 @@ function nextLabel(run: Run): string {
   if (itemsLeft(run) > 0) return "Check Off";
   if (timerDue(run)) return `Start ${run.steps[run.current]?.timers.map((t) => t.label).join(" + ")}`;
   return "Next Step";
+}
+
+type EndProps = {
+  logUrl: string | null;
+  logError: string | null;
+  needsNotion: boolean;
+  saving: boolean;
+  retrySave: () => void;
+  copyRecord: () => void;
+  copied: boolean;
+  newRun: () => void;
+};
+
+/** After End Run: one next step, chosen by where the run log stands. */
+function EndCard({ logUrl, logError, needsNotion, saving, retrySave, copyRecord, copied, newRun }: EndProps) {
+  const primary =
+    "inline-flex h-11 w-full items-center justify-center rounded-control border border-site-stroke bg-site-ink px-4 text-site-small font-semibold text-site-bg hover:bg-site-white";
+  return (
+    <div className="space-y-3 rounded-card border border-line bg-surface p-4">
+      <h2 className="text-site-h4 font-medium">Run complete</h2>
+      {logUrl && (
+        <>
+          <p className="text-app-body text-ink-2">The run log is in Notion, one row per step.</p>
+          <a href={logUrl} target="_blank" rel="noreferrer" className={primary}>
+            Open Run Log in Notion
+          </a>
+        </>
+      )}
+      {saving && <p className="text-app-body text-ink-2">Saving the run log to Notion…</p>}
+      {needsNotion && !logUrl && !saving && (
+        <>
+          <p className="text-app-body text-ink-2">
+            Save this run to Notion. Connect it and the log saves itself, one row per step.
+          </p>
+          <NotionConnect onConnected={retrySave} />
+        </>
+      )}
+      {logError && !saving && !logUrl && (
+        <>
+          <p className="text-app-body text-danger">The run log was not saved. {logError}</p>
+          <Button className="w-full" onClick={retrySave}>
+            Retry Save
+          </Button>
+        </>
+      )}
+      <p className="text-app-label text-ink-3">
+        The record stays on this phone until it is saved, or until New Run.
+      </p>
+      <div className="flex items-center justify-between gap-3 pt-1">
+        <button
+          type="button"
+          onClick={copyRecord}
+          className="text-app-body font-medium text-accent hover:underline"
+        >
+          {copied ? "Copied" : "Copy Record"}
+        </button>
+        <Button variant="quiet" onClick={newRun}>
+          New Run
+        </Button>
+      </div>
+    </div>
+  );
 }

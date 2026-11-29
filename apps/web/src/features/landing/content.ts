@@ -2,6 +2,7 @@
 
 export const APP = "./#/";
 export const SAMPLE_RUN = "./?sample=run#/";
+export const GUARD_DEMO = "./?sample=guard#/";
 export const GITHUB = "https://github.com/youvandra/glovology";
 export const EVEN_G2 = "https://www.evenrealities.com";
 const img = (name: string) => `./landing/${name}`;

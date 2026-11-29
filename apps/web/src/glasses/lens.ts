@@ -116,7 +116,7 @@ function pageFor(view: LensView, layout: Layout) {
     textObject,
     ...(imageObject.length > 0 ? { imageObject } : {}),
     menuObject: new MenuContainerProperty({
-      menuItems: [new MenuItemProperty({ itemName: "End run", itemID: MENU.endRun })],
+      menuItems: [new MenuItemProperty({ itemName: "End Run", itemID: MENU.endRun })],
     }),
   };
 }

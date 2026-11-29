@@ -59,10 +59,17 @@ export function notionRoutes({ deps, daily }: RouteContext) {
       if (!connect) return page(c, "Notion is off", "This server has no Notion integration set.", 503);
       const state = connect.sealer.open<State>(c.req.query("state") ?? "");
       if (!state || state.e < deps.now() || !PAIR.test(state.p)) {
-        return page(c, "Link expired", "Open Connect Notion from Glovology again.", 400);
+        return page(c, "Link expired", "Open Connect Notion from Glovology again.", 400, true);
       }
       const code = c.req.query("code");
-      if (!code) return page(c, "Notion was not connected", "Nothing changed. You can close this tab.", 400);
+      if (!code)
+        return page(
+          c,
+          "Notion was not connected",
+          "Nothing changed. Taking you back to Glovology.",
+          400,
+          true,
+        );
       try {
         const grant = await connect.oauth.exchange(code);
         const connection = connect.sealer.seal({
