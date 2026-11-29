@@ -53,9 +53,14 @@ export function ReviewPage({ title, protocol, initial, mode, demo, onBack, onSta
     return chosen === "mix" && scalableQuantities(step).length === 0 ? "once" : chosen;
   };
 
-  function edit(index: number, text: string) {
+  /** Re-checks a step after the scientist changes its text or the protocol sentence it quotes. */
+  function edit(index: number, change: { text?: string; source?: string }) {
     setSteps((all) =>
-      all.map((s) => (s.index === index ? guardStep({ text, source: s.source }, protocol, index) : s)),
+      all.map((s) =>
+        s.index === index
+          ? guardStep({ text: change.text ?? s.text, source: change.source ?? s.source }, protocol, index)
+          : s,
+      ),
     );
     setConfirmed((c) => {
       const copy = new Set(c);
@@ -135,7 +140,7 @@ export function ReviewPage({ title, protocol, initial, mode, demo, onBack, onSta
               <input
                 aria-label={`Step ${step.index + 1} text`}
                 defaultValue={step.text}
-                onChange={(e) => edit(step.index, e.target.value)}
+                onChange={(e) => edit(step.index, { text: e.target.value })}
                 className="mt-2 h-11 w-full rounded-control border border-danger/50 bg-surface px-3 text-app-body"
               />
             ) : (
@@ -150,7 +155,18 @@ export function ReviewPage({ title, protocol, initial, mode, demo, onBack, onSta
                 </button>
               </div>
             )}
-            {step.text.trim() === step.source.trim() ? (
+            {step.issues.some((i) => i.code === "source_not_found") ? (
+              // The quoted sentence is not in the protocol as written: the scientist copies the real one.
+              <label className="mt-2 block text-app-label text-ink-3">
+                Protocol sentence for this step, copied from the protocol
+                <input
+                  aria-label={`Step ${step.index + 1} protocol sentence`}
+                  defaultValue={step.source}
+                  onChange={(e) => edit(step.index, { source: e.target.value })}
+                  className="mt-1 h-11 w-full rounded-control border border-danger/50 bg-surface px-3 text-app-body text-ink"
+                />
+              </label>
+            ) : step.text.trim() === step.source.trim() ? (
               <p className="mt-2 text-app-label text-ink-3">Matches the protocol word for word</p>
             ) : (
               <p className="mt-2 text-app-label text-ink-3">Protocol says: {step.source}</p>
