@@ -51,7 +51,10 @@ export function NotionConnect() {
     setPair(next);
     const url = api.notionConnectUrl(next);
     // The Even app may refuse a new window; then the sign-in takes this page and a reload resumes.
-    if (!window.open(url, "_blank", "noopener")) window.location.href = url;
+    // ("noopener" would make window.open return null even when the window opened.)
+    const tab = window.open(url, "_blank");
+    if (tab) tab.opener = null;
+    else window.location.href = url;
   }, []);
 
   const disconnect = () => {
