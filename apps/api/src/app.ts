@@ -37,8 +37,9 @@ function defaultDeps(): Deps {
 }
 
 export function createApp(deps: Deps = defaultDeps(), limits = new Limits(), now = () => Date.now()) {
-  const daily = (route: Route, message: string) => {
-    if (!limits.takeDaily(route, now())) throw new DailyCapReached(message);
+  const daily = (route: Route, message: string, key?: string) => {
+    const ok = key ? limits.takeDailyFor(route, key, now()) : limits.takeDaily(route, now());
+    if (!ok) throw new DailyCapReached(message);
   };
   const ctx = { deps, daily };
 

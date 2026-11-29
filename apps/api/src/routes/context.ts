@@ -23,8 +23,11 @@ export type Deps = {
 
 export type RouteContext = {
   deps: Deps;
-  /** Takes one call from the route's daily cap, or throws DailyCapReached with this message. */
-  daily: (route: Route, message: string) => void;
+  /**
+   * Takes one call from the route's daily cap, or throws DailyCapReached with this message. With a
+   * user's own Notion connection as `key`, the call counts against that connection only.
+   */
+  daily: (route: Route, message: string, key?: string) => void;
 };
 
 /** Longest protocol one run takes, pasted or read from a photo. */

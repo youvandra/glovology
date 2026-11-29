@@ -99,16 +99,25 @@ export function notionRoutes({ deps, daily }: RouteContext) {
     .post("/notion/protocol", async (c) => {
       const auth = authOf(c);
       if (auth === null) return refused(c);
-      const body = await c.req.json<{ url?: string }>();
-      daily("notion_read", "Notion imports are paused until tomorrow. Paste the protocol text instead.");
-      return c.json(await deps.readProtocol(body.url ?? "", auth));
+      const body = await c.req.json<{ url?: string }>().catch(() => ({}) as { url?: string });
+      if (!body.url) return c.json({ error: "Paste a Notion page link first." }, 400);
+      daily(
+        "notion_read",
+        "Notion imports are paused until tomorrow. Paste the protocol text instead.",
+        auth ? c.req.header(CONNECTION_HEADER) : undefined,
+      );
+      return c.json(await deps.readProtocol(body.url, auth));
     })
     .post("/notion/run-log", async (c) => {
       const auth = authOf(c);
       if (auth === null) return refused(c);
       const parsed = runSchema.safeParse(await c.req.json().catch(() => null));
       if (!parsed.success) return c.json({ error: firstIssue(parsed.error) }, 400);
-      daily("run_log", "Run logs are paused until tomorrow; the record stays on the phone.");
+      daily(
+        "run_log",
+        "Run logs are paused until tomorrow; the record stays on the phone.",
+        auth ? c.req.header(CONNECTION_HEADER) : undefined,
+      );
       return c.json(await deps.writeRunLog(parsed.data, auth));
     });
 }

@@ -318,3 +318,29 @@ describe("POST /api/photo", () => {
     expect((await post(appWith("{}"), "/api/photo", { image: JPEG }, null)).status).toBe(403);
   });
 });
+
+describe("review fixes 29 Nov", () => {
+  it("counts a user's own Notion calls against that connection, not the lab's day", () => {
+    const limits = new Limits({ parse: 1, notion_read: 1, run_log: 1, voice: 1, photo: 1 }, 30, {
+      run_log: 2,
+    });
+    const t = Date.UTC(2026, 10, 29, 12);
+    expect(limits.takeDailyFor("run_log", "user-a", t)).toBe(true);
+    expect(limits.takeDailyFor("run_log", "user-a", t)).toBe(true);
+    expect(limits.takeDailyFor("run_log", "user-a", t)).toBe(false);
+    // Another user and the lab still have their own room.
+    expect(limits.takeDailyFor("run_log", "user-b", t)).toBe(true);
+    expect(limits.takeDaily("run_log", t)).toBe(true);
+    // A new UTC day resets the per-connection count.
+    expect(limits.takeDailyFor("run_log", "user-a", Date.UTC(2026, 10, 30, 0, 1))).toBe(true);
+  });
+
+  it("answers 400, not 500, to a body that is not JSON", async () => {
+    const res = await appWith("{}").request("/api/parse", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: "not json",
+    });
+    expect(res.status).toBe(400);
+  });
+});

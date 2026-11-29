@@ -9,7 +9,7 @@ import { MAX_PROTOCOL_CHARS, type RouteContext } from "./context";
 
 export function parseRoutes({ deps, daily }: RouteContext) {
   return new Hono().post("/parse", async (c) => {
-    const body = await c.req.json<{ text?: string }>();
+    const body = await c.req.json<{ text?: string }>().catch(() => ({}) as { text?: string });
     const text = (body.text ?? "").trim();
     if (text === "") return c.json({ error: "Paste a protocol first." }, 400);
     if (text.length > MAX_PROTOCOL_CHARS)
