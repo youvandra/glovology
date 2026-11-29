@@ -3,6 +3,8 @@ import { activeTimers, formatClock, itemsLeft, type Run, type RunStep, timerDue 
 import { useState } from "react";
 import { LensPreview } from "../../components/LensPreview";
 import { Button } from "../../components/ui/Button";
+import { notionConnection } from "../../lib/notion-connection";
+import { NotionConnect } from "../setup/NotionConnect";
 import { runStore } from "./store";
 import { useRun } from "./useRun";
 
@@ -137,6 +139,8 @@ export function RunPage({ title, steps, samples, resume, onDone }: Props) {
               <p className="text-app-label text-ink-3">
                 The record stays on this phone until it is saved, or until New Run.
               </p>
+              {/* No Notion yet: connect here, and the log saves as soon as it is connected. */}
+              {!notionConnection.read() && <NotionConnect onConnected={retrySave} />}
             </>
           )}
           <div className="grid grid-cols-2 gap-2">

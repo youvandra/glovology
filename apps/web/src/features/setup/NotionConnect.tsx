@@ -7,7 +7,7 @@ const POLL_MS = 2_000;
 
 // Connect Notion: the sign-in opens in the browser, where the user picks the pages Glovology may
 // use; this phone waits for the sealed connection under a random pair id. A reload keeps waiting.
-export function NotionConnect() {
+export function NotionConnect({ onConnected }: { onConnected?: () => void } = {}) {
   const [conn, setConn] = useState<NotionConnection | null>(notionConnection.read);
   const [pair, setPair] = useState<string | null>(() =>
     notionConnection.read() ? null : notionConnection.pending(),
@@ -31,6 +31,7 @@ export function NotionConnect() {
           notionConnection.setPending(null);
           setConn(found);
           setPair(null);
+          onConnected?.();
           return;
         }
       } catch (e) {
@@ -42,7 +43,7 @@ export function NotionConnect() {
     return () => {
       stopped = true;
     };
-  }, [pair]);
+  }, [pair, onConnected]);
 
   const connect = useCallback(() => {
     const next = newPair();
