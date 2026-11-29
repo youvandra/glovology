@@ -7,6 +7,7 @@ timer, and the run log lands in Notion.
 [Demo video](https://www.youtube.com/watch?v=0gVzz7AdZFk) ·
 [Try the sample run](https://glovology.web.id/?sample=run) · [Site](https://glovology.web.id) ·
 [Glasses package (.ehpk)](https://github.com/youvandra/glovology/releases/latest) ·
+[Notion run log](https://www.notion.so/427c84df28ad817fbbc5e26f779d249e) ·
 [Architecture](docs/architecture.md) · Track: AI Assistants & Work (Notion)
 
 ![A step on the lens: the step, the next step, and a tap that starts the 3 min spin](docs/screenshots/lens-tap-timer.png)
