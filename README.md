@@ -147,7 +147,7 @@ Node 24 (as in `.github/workflows/verify.yml`), npm workspaces.
 $ npm ci
 $ npm test
  Test Files  14 passed (14)
-      Tests  118 passed (118)
+      Tests  125 passed (125)
 $ npm run verify        # lint, typecheck, tests, design-token and duplicate guards, build
 $ npx playwright test   # 6 browser tests: sample review to run, reload mid-run, master mix
 ```
@@ -209,7 +209,7 @@ What you trust today:
 
 | Piece                     | Status                                                                                        |
 | ------------------------- | --------------------------------------------------------------------------------------------- |
-| Guard, run, batches       | Working: 118 unit tests, 6 browser tests, 0 of 807 on the offline eval                        |
+| Guard, run, batches       | Working: 125 unit tests, 6 browser tests, 0 of 807 on the offline eval                        |
 | Glasses                   | Checked in evenhub-simulator 0.9.5 through its automation API; no G2 hardware has run it      |
 | Site and API              | Live at glovology.web.id; parsing runs the line splitter (no model key on the server yet)     |
 | Notion import and run log | Working live: on 29 Nov a run connected a workspace through OAuth, imported the miniprep page and wrote its run log back, one table row per step visit |
