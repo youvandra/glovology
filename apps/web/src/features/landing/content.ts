@@ -21,8 +21,8 @@ export const hero = {
   notifications: [
     { icon: "scan", title: "250 µL matched to source", meta: "Step 2" },
     { icon: "microscope", title: "7 min blocked: not in source", meta: "Step 4" },
-    { icon: "target", title: "Centrifuge timer started", meta: "10 min" },
-    { icon: "waves", title: "Telegram: Rina has the timer", meta: "Step 5" },
+    { icon: "target", title: "Tap: centrifuge timer started", meta: "10 min" },
+    { icon: "waves", title: "Voice note: pellet looked loose", meta: "Step 5" },
     { icon: "bars", title: "Note saved: used 210 µL", meta: "Step 6" },
     { icon: "thermometer", title: "Run log saved to Notion", meta: "Done" },
   ],
@@ -31,7 +31,6 @@ export const hero = {
 export const worksWith = [
   { name: "Even Realities", src: img("logo-even.png"), width: 692, height: 70 },
   { name: "Notion", src: img("logo-notion.png"), width: 246, height: 70 },
-  { name: "Telegram", src: img("logo-telegram.png"), width: 290, height: 70 },
 ] as const;
 
 export const problem = {
@@ -109,8 +108,8 @@ export const process = {
     {
       tab: "Run",
       title: "Run It at the Bench",
-      body: "Taps move through steps and count off tubes and reagents, a swipe starts the step's timer, a hold flags a deviation. Step times and notes form the run record.",
-      chip: "Timers to Telegram, record to Notion",
+      body: "A tap moves to the next step, checks off a tube or reagent, or starts the step's timer. A double tap undoes. A hold records a voice note. Step times and notes form the run record.",
+      chip: "Three gestures, record to Notion",
       image: img("process-4.png"),
       icon: "checks",
     },
@@ -138,22 +137,22 @@ export const features = {
       title: "Run the Protocol With Your Gloves On",
       points: [
         "Tap for the next step, or check off the next tube or reagent",
-        "Hold to speak a note into the step, swipe up to see the protocol sentence",
+        "Double tap to undo, hold to speak a note into the step",
       ],
       chipsTitle: "Controls",
-      chips: ["Ring or temple tap", "Context menu to end the run"],
+      chips: ["Tap", "Double tap", "Hold", "Menu: End Run"],
       bg: img("feature-2-bg.png"),
       visual: "timers",
     },
     {
-      tab: "Timers and Alerts",
-      title: "Timers That Reach You After You Walk Away",
+      tab: "Timers",
+      title: "Timers That Start With One Tap",
       points: [
-        "The server sends each alert, so it arrives with the phone locked",
-        "A teammate presses I've Got It and the lens shows who has the timer",
+        "On a timed step the first tap starts the protocol's own duration, the next tap moves on",
+        "Running timers count down on the lens footer while you work the next steps",
       ],
-      chipsTitle: "Alerts",
-      chips: ["1 min warning", "I've Got It button", "Name on the lens", "Lab group chat"],
+      chipsTitle: "Timers",
+      chips: ["Tap to start", "Duration from the protocol", "Up to 3 on the lens", "DONE when it ends"],
       bg: img("feature-3-bg.png"),
       visual: "timer",
     },
@@ -162,7 +161,7 @@ export const features = {
       title: "A Record of the Run, Written While You Work",
       points: ["Start and end time for every step", "Deviation notes kept with the step they were taken at"],
       chipsTitle: "Record holds",
-      chips: ["Step times", "Deviation notes", "Tubes checked off", "Who took each timer"],
+      chips: ["Step times", "Deviation notes", "Tubes checked off", "Voice notes"],
       bg: img("feature-4-bg.png"),
       visual: "record",
     },

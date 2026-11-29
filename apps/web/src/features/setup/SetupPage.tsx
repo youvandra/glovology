@@ -89,7 +89,7 @@ export function SetupPage({ onParsed }: Props) {
             Lab Code
           </label>
           <span className="text-app-label text-ink-3">
-            {labSaved ? "Saved on this phone" : "Needed for Notion, Telegram, voice and photos"}
+            {labSaved ? "Saved on this phone" : "Needed for Notion, voice and photos"}
           </span>
         </div>
         <div className="flex gap-2">

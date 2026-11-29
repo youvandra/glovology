@@ -34,17 +34,9 @@ export const env = {
     /** Page under which each run log is created. */
     logParentId: read("NOTION_LOG_PARENT_ID"),
   },
-  telegram: {
-    token: read("TELEGRAM_BOT_TOKEN"),
-    chatId: read("TELEGRAM_CHAT_ID"),
-    /** Telegram sends it in X-Telegram-Bot-Api-Secret-Token; the webhook refuses anything else. */
-    webhookSecret: read("TELEGRAM_WEBHOOK_SECRET"),
-  },
   /**
-   * Shared code the lab's phones send in X-Lab-Code. Routes that post to Telegram or read and write
-   * Notion refuse without it; with no code set they stay closed.
+   * Shared code the lab's phones send in X-Lab-Code. Routes that read and write Notion or spend on
+   * voice notes and photos refuse without it; with no code set they stay closed.
    */
   labCode: read("LAB_CODE"),
-  /** JSON file that keeps server-held timers across a restart; unset keeps them in memory only. */
-  timerStore: read("TIMER_STORE"),
 } as const;

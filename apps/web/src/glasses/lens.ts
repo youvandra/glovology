@@ -7,10 +7,8 @@ import {
   type EvenAppBridge,
   ImageContainerProperty,
   ImageRawDataUpdate,
-  ImuReportPace,
   MenuContainerProperty,
   MenuItemProperty,
-  OsEventTypeList,
   RebuildPageContainer,
   StartUpPageCreateResult,
   TextContainerProperty,
@@ -19,7 +17,6 @@ import {
 } from "@evenrealities/even_hub_sdk";
 import { type LensAction, MENU, toAction } from "./input";
 import { PLATE_HEIGHT, PLATE_WIDTH, type Plate, plateImage } from "./plate";
-import type { Vec } from "./tilt";
 import type { LensView } from "./view";
 import { pcmBytes } from "./voice";
 
@@ -119,11 +116,7 @@ function pageFor(view: LensView, layout: Layout) {
     textObject,
     ...(imageObject.length > 0 ? { imageObject } : {}),
     menuObject: new MenuContainerProperty({
-      menuItems: [
-        new MenuItemProperty({ itemName: "Start timers", itemID: MENU.startTimers }),
-        new MenuItemProperty({ itemName: "Undo last note", itemID: MENU.undoNote }),
-        new MenuItemProperty({ itemName: "End run", itemID: MENU.endRun }),
-      ],
+      menuItems: [new MenuItemProperty({ itemName: "End run", itemID: MENU.endRun })],
     }),
   };
 }
@@ -168,22 +161,6 @@ export class Lens {
   invalidate(): void {
     this.shown = null;
     this.plateShown = "";
-  }
-
-  /** Turns on IMU reports and forwards each sample. Returns a function that turns them off. */
-  onImu(handler: (sample: Vec) => void): () => void {
-    const off = this.bridge.onEvenHubEvent((event) => {
-      const sys = event.sysEvent;
-      if (sys?.eventType !== OsEventTypeList.IMU_DATA_REPORT || !sys.imuData) return;
-      const { x, y, z } = sys.imuData;
-      if (x === undefined || y === undefined || z === undefined) return;
-      handler({ x, y, z });
-    });
-    this.bridge.imuControl(true, ImuReportPace.P500).catch(() => undefined);
-    return () => {
-      off();
-      this.bridge.imuControl(false).catch(() => undefined);
-    };
   }
 
   /** Draws in call order, so a slow bridge call never lets an older view land after a newer one. */

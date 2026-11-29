@@ -1,6 +1,6 @@
 // Builds the web app and packs it with app.json into glovology.ehpk.
 // VITE_API_URL (an https origin) is baked into the build and added to the network whitelist;
-// without it the packaged app runs the guard on the phone and skips Notion and Telegram.
+// without it the packaged app runs the guard on the phone and skips Notion, voice notes and photos.
 //   VITE_API_URL=https://api.example.com node scripts/pack.mjs
 
 import { execFileSync } from "node:child_process";
@@ -24,7 +24,7 @@ manifest.permissions = api
   ? [
       {
         name: "network",
-        desc: "Glovology sends protocol text to its server to split it into steps, reads and writes Notion pages, and sends timer alerts to Telegram.",
+        desc: "Glovology sends protocol text to its server to split it into steps, reads and writes Notion pages, and turns voice notes and protocol photos into text.",
         whitelist: [api],
       },
     ]

@@ -31,8 +31,8 @@ describe("run navigation", () => {
   it("moves forward and back and records each visit", () => {
     let run = startRun("r1", "Test", steps, T0);
     run = next(run, T0 + 10_000).run;
+    run = next(run, T0 + 15_000).run; // starts the 5 min timer
     run = next(run, T0 + 20_000).run;
-    run = next(run, T0 + 30_000).run;
     expect(run.current).toBe(2);
     run = back(run, T0 + 40_000).run;
     expect(run.current).toBe(1);
@@ -51,6 +51,30 @@ describe("run navigation", () => {
 });
 
 describe("timers", () => {
+  it("starts a step's timer on the first tap and moves on with the next", () => {
+    let run = next(startRun("r1", "Test", steps, T0), T0).run;
+    run = next(run, T0 + 1_000).run;
+    expect(run.current).toBe(1);
+    expect(activeTimers(run).map((t) => t.label)).toEqual(["5 min"]);
+    run = next(run, T0 + 2_000).run;
+    expect(run.current).toBe(2);
+    run = back(run, T0 + 3_000).run;
+    // Back on the step while its timer runs, a tap moves on and never starts it twice.
+    run = next(run, T0 + 4_000).run;
+    expect(run.current).toBe(2);
+    expect(run.timers).toHaveLength(1);
+  });
+
+  it("offers a finished step timer again on a later visit", () => {
+    let run = next(next(startRun("r1", "Test", steps, T0), T0).run, T0 + 1_000).run;
+    run = tick(run, T0 + 302_000, T0).run;
+    run = next(run, T0 + 303_000).run;
+    run = back(run, T0 + 310_000).run;
+    run = next(run, T0 + 311_000).run;
+    expect(run.current).toBe(1);
+    expect(activeTimers(run).map((t) => t.label)).toEqual(["5 min"]);
+  });
+
   it("starts the step timers once and lists them soonest first", () => {
     let run = next(startRun("r1", "Test", steps, T0), T0).run;
     run = startTimers(run, T0).run;

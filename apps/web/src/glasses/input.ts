@@ -1,19 +1,17 @@
 // Glasses input to run actions. Event shapes as observed on evenhub-simulator 0.9.5:
-// a tap is a sysEvent with no eventType (protobuf drops CLICK_EVENT = 0), swipes arrive as
-// textEvent 1/2, double tap is 3, long press 9 and release 10.
+// a tap is a sysEvent with no eventType (protobuf drops CLICK_EVENT = 0), double tap is 3, long
+// press 9 and release 10. Three gestures only: tap, double tap, hold. Swipes are ignored.
 
 import { type EvenHubEvent, OsEventTypeList } from "@evenrealities/even_hub_sdk";
 
 export type LensAction =
   | { type: "next" }
   | { type: "back" }
-  | { type: "timers" }
-  | { type: "source" }
   | { type: "hold" }
   | { type: "release" }
   | { type: "menu"; id: number };
 
-export const MENU = { startTimers: 1, undoNote: 2, endRun: 3 } as const;
+export const MENU = { endRun: 1 } as const;
 
 export function toAction(event: EvenHubEvent): LensAction | null {
   if (event.menuItemClickEvent?.itemID) return { type: "menu", id: event.menuItemClickEvent.itemID };
@@ -26,11 +24,7 @@ export function toAction(event: EvenHubEvent): LensAction | null {
       return { type: "next" };
     case OsEventTypeList.DOUBLE_CLICK_EVENT:
       return { type: "back" };
-    case OsEventTypeList.SCROLL_BOTTOM_EVENT:
-      return { type: "timers" };
-    case OsEventTypeList.SCROLL_TOP_EVENT:
-      return { type: "source" };
-    // Hold flags a deviation, hands still gloved, and records a voice note until release.
+    // Hold records a voice note until release, hands still gloved; no words still flags the step.
     case OsEventTypeList.LONG_PRESS_EVENT:
       return { type: "hold" };
     case OsEventTypeList.LONG_PRESS_RELEASE_EVENT:

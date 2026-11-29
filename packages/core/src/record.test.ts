@@ -62,19 +62,7 @@ describe("run record with samples", () => {
   });
 });
 
-describe("timer takes", () => {
-  it("puts who took a timer under the visit of its step", () => {
-    let run = startRun("r", "Miniprep", steps, 0);
-    run = next(run, 60_000).run;
-    run = endRun(run, 900_000).run;
-    const text = runRecordText({
-      ...run,
-      takes: [{ stepIndex: 1, label: "5 min", name: "Rina P.", at: 120_000 }],
-    });
-    expect(text).toMatch(/Step 2[^\n]*\n {4}5 min timer taken by Rina P\. \(00:02:00 UTC\)/);
-    expect(text.match(/taken by/g)).toHaveLength(1);
-  });
-
+describe("mark summary", () => {
   it("names wells instead of tube numbers past 12 samples", () => {
     const at = (item: number) => ({ stepIndex: 0, item, at: item * 1000 });
     expect(markSummary([at(1), at(14)], "each", 24)).toBe("Wells A1-B2 (00:00:01 to 00:00:14 UTC)");

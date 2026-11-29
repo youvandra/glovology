@@ -7,7 +7,6 @@ import {
   type RunRecord,
   samplesText,
   scaleText,
-  takesForVisit,
 } from "@app/core/record";
 import { formatClock } from "@app/core/runner";
 
@@ -75,9 +74,7 @@ export function runLogPlan(run: RunRecord): RunLogPlan {
   const rows = run.visits.map((visit) => {
     const step = run.steps[visit.stepIndex];
     const marks = markSummary(marksForVisit(run, visit), step?.scale, run.samples ?? 1);
-    const notes = [marks, ...takesForVisit(run, visit), ...notesForVisit(run, visit).map((n) => n.text)]
-      .filter(Boolean)
-      .join("; ");
+    const notes = [marks, ...notesForVisit(run, visit).map((n) => n.text)].filter(Boolean).join("; ");
     const spent = visit.leftAt === null ? "" : formatClock(visit.leftAt - visit.enteredAt);
     return [
       String(visit.stepIndex + 1),

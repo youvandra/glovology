@@ -1,15 +1,14 @@
-// Spend and abuse limits for the public API. The server holds the model, Notion and Telegram keys,
+// Spend and abuse limits for the public API. The server holds the model and Notion keys,
 // so every route that reaches one of them is capped per client per minute and in total per day.
 // Counters live in memory: a restart resets them, which only ever loosens a cap for one day.
 
-export type Route = "parse" | "notion_read" | "run_log" | "alert" | "voice" | "photo";
+export type Route = "parse" | "notion_read" | "run_log" | "voice" | "photo";
 
 /** Calls per UTC day across all clients. Model calls are the paid ones. */
 export const DAILY_CAPS: Record<Route, number> = {
   parse: 300,
   notion_read: 300,
   run_log: 100,
-  alert: 200,
   voice: 300,
   photo: 40,
 };

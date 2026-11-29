@@ -1,7 +1,5 @@
-// Shapes the public routes accept. Anything outside them is refused before it reaches Notion or
-// Telegram, with caps sized well above a real bench run.
+// Shapes the public routes accept. Anything outside them is refused before it reaches Notion, with caps sized well above a real bench run.
 
-import { hasLink, isTimerLabel } from "@app/core/alert";
 import { MAX_SAMPLES } from "@app/core/scale";
 import { z } from "zod";
 
@@ -14,32 +12,6 @@ const MAX_ITEMS = MAX_SAMPLES;
 
 const time = z.number().int().nonnegative();
 const line = (max: number) => z.string().max(max);
-const noLink = (max: number) =>
-  z
-    .string()
-    .trim()
-    .min(1)
-    .max(max)
-    .refine((s) => !hasLink(s), "Links and mentions are not allowed in an alert.");
-
-export const timerAlertSchema = z.object({
-  kind: z.enum(["warning", "done"]),
-  runTitle: noLink(120),
-  stepNumber: z.number().int().min(1).max(MAX_STEPS),
-  stepText: noLink(300),
-  timerLabel: z
-    .string()
-    .trim()
-    .max(40)
-    .refine(isTimerLabel, "The timer label must be a single duration such as 10 min."),
-});
-
-/** A timer the server holds: the alert fields plus which run and runner timer it belongs to. */
-export const heldTimerSchema = timerAlertSchema.omit({ kind: true }).extend({
-  runId: z.string().regex(/^[A-Za-z0-9-]{8,100}$/, "That run id is not valid."),
-  timerKey: z.string().regex(/^\d{1,3}:\d{1,2}(:\d{1,4})?$/, "That timer id is not valid."),
-});
-
 // A step carries only how it repeats; master-mix totals are recomputed on the server.
 const stepSchema = z.object({
   text: line(MAX_TEXT),

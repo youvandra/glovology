@@ -10,24 +10,7 @@ export type RunRecord = Pick<Run, "protocolTitle" | "startedAt" | "endedAt" | "v
   steps: readonly { text: string; source: string; scale?: StepScale }[];
   samples?: number;
   marks?: readonly Mark[];
-  /** Timers a teammate took from Telegram; added by the server from its own record. */
-  takes?: readonly TimerTake[];
 };
-
-export type TimerTake = { stepIndex: number; label: string; name: string; at: number };
-
-/**
- * "10 min timer taken by Rina P. (12:04:10 UTC)" lines for this visit. A take belongs to the
- * latest visit of its step that began before the button was pressed.
- */
-export function takesForVisit(run: Pick<RunRecord, "takes" | "visits">, visit: StepVisit): string[] {
-  return (run.takes ?? [])
-    .filter((t) => {
-      const owner = run.visits.filter((v) => v.stepIndex === t.stepIndex && v.enteredAt <= t.at).at(-1);
-      return owner === visit;
-    })
-    .map((t) => `${t.label} timer taken by ${t.name} (${clock(t.at)} UTC)`);
-}
 
 /** Items checked off while this visit was open. */
 export function marksForVisit(run: Pick<RunRecord, "marks">, visit: StepVisit): Mark[] {
@@ -104,7 +87,6 @@ export function runRecordText(run: RunRecord): string {
     lines.push(`${utc(visit.enteredAt)}  Step ${visit.stepIndex + 1}${spent}: ${step?.text ?? ""}`);
     const marks = markSummary(marksForVisit(run, visit), step?.scale, run.samples ?? 1);
     if (marks) lines.push(`    ${marks}`);
-    for (const take of takesForVisit(run, visit)) lines.push(`    ${take}`);
     for (const note of notesForVisit(run, visit)) lines.push(`    Note: ${note.text}`);
   }
   lines.push("", "Approved protocol:");

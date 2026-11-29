@@ -53,7 +53,7 @@ function TimersCard() {
         <span className="font-semibold text-site-h3 text-site-card-ink">8</span> in the sample run
       </p>
       <p className="flex items-center gap-2 rounded-control bg-site-white/60 px-2 py-1.5 text-site-body text-site-ok">
-        <TrendUp size={16} weight="bold" aria-hidden /> Telegram warns 1 min before
+        <TrendUp size={16} weight="bold" aria-hidden /> One tap starts each
       </p>
       <div className="flex items-end justify-between px-3 pt-2">
         {bars.map((b) => (
@@ -67,7 +67,7 @@ function TimersCard() {
   );
 }
 
-/** Timers and alerts: a running timer as the lens shows it. */
+/** Timers: a running timer as the lens shows it. */
 function TimerCard() {
   return (
     <div className="flex w-70 flex-col gap-2">
@@ -108,10 +108,9 @@ function TimerCard() {
 
 /** Run record: where the record goes. */
 function RecordCard() {
-  const tiles: (string | null)[] = [null, "notion", null, "github", null, "telegram", null, "even", null];
+  const tiles: (string | null)[] = [null, "notion", null, "github", null, null, null, "even", null];
   const logos: Record<string, { src: string; alt: string }> = {
     notion: { src: "./landing/logo-notion.png", alt: "Notion" },
-    telegram: { src: "./landing/logo-telegram.png", alt: "Telegram" },
     even: { src: "./landing/logo-even.png", alt: "Even Realities" },
   };
   return (

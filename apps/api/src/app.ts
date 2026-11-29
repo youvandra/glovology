@@ -1,7 +1,6 @@
 // HTTP routes. Secrets stay here; the glasses page and the phone page only call these.
 
 import { timingSafeEqual } from "node:crypto";
-import { labelSeconds } from "@app/core/alert";
 import { canStart, guardProtocol } from "@app/core/guard";
 import {
   PARSE_SYSTEM_PROMPT,
@@ -18,9 +17,7 @@ import { Limits, type Route } from "./limits";
 import { complete, LlmUnavailable } from "./llm";
 import { MediaUnavailable, readPhoto, transcribe } from "./media";
 import { NotionUnavailable, readProtocol, writeRunLog } from "./notion";
-import { firstIssue, heldTimerSchema, runSchema, timerAlertSchema } from "./schemas";
-import { readTakePress, sendAlert, TelegramUnavailable, telegram } from "./telegram";
-import { TimerBoard, TimerLimit } from "./timers";
+import { firstIssue, runSchema } from "./schemas";
 
 const MAX_PROTOCOL_CHARS = 30_000;
 
@@ -43,18 +40,14 @@ type Deps = {
   complete: typeof complete;
   readProtocol: typeof readProtocol;
   writeRunLog: typeof writeRunLog;
-  sendAlert: typeof sendAlert;
   transcribe: typeof transcribe;
   readPhoto: typeof readPhoto;
-  board: Pick<TimerBoard, "start" | "forRun" | "take">;
-  answerPress: (callbackId: string, text: string) => Promise<void>;
-  telegram: { chatId: string | undefined; webhookSecret: string | undefined; ready: boolean };
-  /** The lab's join code; undefined keeps the Telegram and Notion routes closed. */
+  /** The lab's join code; undefined keeps the Notion, voice and photo routes closed. */
   labCode: string | undefined;
 };
 
-/** Routes that post into the lab's Telegram group, touch its Notion, or spend on voice and photos. */
-const LAB_ONLY = ["/api/alert", "/api/timers", "/api/notion/", "/api/voice", "/api/photo"];
+/** Routes that touch the lab's Notion or spend on voice notes and photos. */
+const LAB_ONLY = ["/api/notion/", "/api/voice", "/api/photo"];
 const MIN_LAB_CODE = 8;
 
 /** Constant-time match, so the code cannot be guessed a character at a time. */
@@ -66,24 +59,7 @@ export function labCodeMatches(expected: string | undefined, given: string | und
 }
 
 export function defaultDeps(): Deps {
-  const board = new TimerBoard(telegram, env.timerStore);
-  board.load();
-  return {
-    complete,
-    readProtocol,
-    writeRunLog,
-    sendAlert,
-    transcribe,
-    readPhoto,
-    board,
-    answerPress: telegram.answer,
-    telegram: {
-      chatId: env.telegram.chatId,
-      webhookSecret: env.telegram.webhookSecret,
-      ready: Boolean(env.telegram.token && env.telegram.chatId),
-    },
-    labCode: env.labCode,
-  };
+  return { complete, readProtocol, writeRunLog, transcribe, readPhoto, labCode: env.labCode };
 }
 
 class DailyCapReached extends Error {}
@@ -95,10 +71,8 @@ function isKnown(err: unknown): err is Error {
   return (
     err instanceof LlmUnavailable ||
     err instanceof NotionUnavailable ||
-    err instanceof TelegramUnavailable ||
     err instanceof MediaUnavailable ||
     err instanceof ParseError ||
-    err instanceof TimerLimit ||
     err instanceof DailyCapReached
   );
 }
@@ -128,26 +102,20 @@ export function createApp(deps: Deps = defaultDeps(), limits = new Limits(), now
   );
   app.use("/api/*", (c, nextHandler) => (mediaLimits[c.req.path] ?? tooLarge)(c, nextHandler));
   app.use("/api/*", async (c, nextHandler) => {
-    // Telegram's webhook carries its own secret and comes from Telegram's few shared addresses.
-    const webhook = c.req.path === "/api/telegram/webhook";
-    if (
-      c.req.method === "POST" &&
-      !webhook &&
-      !limits.allowClient(clientOf(c.req.header("x-real-ip")), now())
-    ) {
+    if (c.req.method === "POST" && !limits.allowClient(clientOf(c.req.header("x-real-ip")), now())) {
       return c.json({ error: "Too many requests. Wait a minute and try again." }, 429);
     }
     await nextHandler();
   });
 
-  // Telegram and Notion belong to one lab: only its phones, which know the join code, may use them.
-  // Reading who took a timer stays open (a run id is unguessable and the answer is only a name).
+  // Notion and the paid voice and photo models belong to one lab: only its phones, which know the
+  // join code, may use them.
   app.use("/api/*", async (c, nextHandler) => {
     const guarded = c.req.method === "POST" && LAB_ONLY.some((p) => c.req.path.startsWith(p));
     if (guarded && !labCodeMatches(deps.labCode, c.req.header("x-lab-code"))) {
       const error = deps.labCode
-        ? "Enter the lab code in Setup to use Telegram, Notion, voice notes and photos."
-        : "The server has no lab code set, so Telegram, Notion, voice notes and photos are off.";
+        ? "Enter the lab code in Setup to use Notion, voice notes and photos."
+        : "The server has no lab code set, so Notion, voice notes and photos are off.";
       return c.json({ error }, 403);
     }
     await nextHandler();
@@ -195,21 +163,7 @@ export function createApp(deps: Deps = defaultDeps(), limits = new Limits(), now
     if (!parsed.success) return c.json({ error: firstIssue(parsed.error) }, 400);
     const run = parsed.data;
     daily("run_log", "Run logs are paused until tomorrow; the record stays on the phone.");
-    // Who took each timer comes from the server's own record of the Telegram button, never the phone.
-    const takes = deps.board
-      .forRun(run.id)
-      .flatMap((t) =>
-        t.taker ? [{ stepIndex: t.stepNumber - 1, label: t.label, name: t.taker.name, at: t.taker.at }] : [],
-      );
-    return c.json(await deps.writeRunLog({ ...run, takes }));
-  });
-
-  app.post("/api/alert", async (c) => {
-    const parsed = timerAlertSchema.safeParse(await c.req.json().catch(() => null));
-    if (!parsed.success) return c.json({ error: firstIssue(parsed.error) }, 400);
-    daily("alert", "Telegram alerts are paused until tomorrow.");
-    await deps.sendAlert(parsed.data);
-    return c.json({ ok: true });
+    return c.json(await deps.writeRunLog(run));
   });
 
   // A voice note held on the glasses: WAV in, text out. The text becomes a note, never a step.
@@ -235,42 +189,6 @@ export function createApp(deps: Deps = defaultDeps(), limits = new Limits(), now
     if (text.length > MAX_PROTOCOL_CHARS)
       return c.json({ error: "That page has too much text for one run." }, 400);
     return c.json({ text });
-  });
-
-  // The server holds the timer and sends its alerts, so they arrive with the phone locked.
-  app.post("/api/timers", async (c) => {
-    if (!deps.telegram.ready) return c.json({ error: "Telegram is not connected yet." }, 503);
-    const parsed = heldTimerSchema.safeParse(await c.req.json().catch(() => null));
-    if (!parsed.success) return c.json({ error: firstIssue(parsed.error) }, 400);
-    const { runId, timerKey, ...alert } = parsed.data;
-    const seconds = labelSeconds(alert.timerLabel);
-    if (seconds === null || seconds < 1) return c.json({ error: "The timer label must be a duration." }, 400);
-    daily("alert", "Telegram alerts are paused until tomorrow.");
-    return c.json(deps.board.start(runId, timerKey, alert, seconds));
-  });
-
-  app.get("/api/timers/:runId", (c) => {
-    const runId = c.req.param("runId");
-    if (!/^[A-Za-z0-9-]{8,100}$/.test(runId)) return c.json({ error: "That run id is not valid." }, 400);
-    return c.json({ timers: deps.board.forRun(runId) });
-  });
-
-  // Telegram calls this when a teammate presses "I've Got It".
-  app.post("/api/telegram/webhook", async (c) => {
-    const secret = deps.telegram.webhookSecret;
-    if (!secret || c.req.header("x-telegram-bot-api-secret-token") !== secret) {
-      return c.json({ error: "Not allowed." }, 403);
-    }
-    const press = readTakePress(await c.req.json().catch(() => null), deps.telegram.chatId, now());
-    if (!press) return c.json({ ok: true });
-    const result = await deps.board.take(press.timerId, press.taker);
-    const reply = !result
-      ? "That timer is no longer running."
-      : result.taken
-        ? "Thanks, the scientist sees you have it."
-        : `${result.by} already has this one.`;
-    await deps.answerPress(press.callbackId, reply).catch(() => {});
-    return c.json({ ok: true });
   });
 
   return app;

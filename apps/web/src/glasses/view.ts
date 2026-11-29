@@ -5,10 +5,11 @@ import {
   activeTimers,
   formatClock,
   itemsAt,
+  itemsLeft,
   marksDone,
   type Run,
   stepScale,
-  type Timer,
+  timerDue,
 } from "@app/core/runner";
 import { type MixLine, mixFactor, mixLines, wellName } from "@app/core/scale";
 import type { Plate } from "./plate";
@@ -66,13 +67,11 @@ export function idleView(phase: "setup" | "review", title?: string): LensView {
   };
 }
 
-export type LensMode = "step" | "source" | "hidden";
-
-export function lensView(run: Run, now: number, mode: LensMode = "step"): LensView {
-  return forLens(rawLensView(run, now, mode));
+export function lensView(run: Run, now: number): LensView {
+  return forLens(rawLensView(run, now));
 }
 
-function rawLensView(run: Run, now: number, mode: LensMode): LensView {
+function rawLensView(run: Run, now: number): LensView {
   const total = run.steps.length;
   const step = run.steps[run.current];
 
@@ -88,11 +87,6 @@ function rawLensView(run: Run, now: number, mode: LensMode): LensView {
   const checklist = checklistFor(run);
   const header = `STEP ${run.current + 1}/${total}${checklist?.tag ?? ""}  ${run.protocolTitle}`;
   if (!step) return { header, body: "", next: "", footer: "" };
-  // Head down at the bench: clear the view, keep only running timers.
-  if (mode === "hidden") {
-    const timers = activeTimers(run).map((t) => `${t.label} ${formatClock(t.endsAt - now)}${who(t)}`);
-    return { header: "", body: "", next: "", footer: timers.slice(0, 3).join("  ·  ") };
-  }
 
   const lastNote = run.notes.at(-1);
   const undoOpen = lastNote && now <= lastNote.undoUntil && lastNote.stepIndex === run.current;
@@ -100,16 +94,14 @@ function rawLensView(run: Run, now: number, mode: LensMode): LensView {
   const stepBody = checklist?.body ?? step.text;
   let body = stepBody;
   let upcoming = checklist?.next ?? nextLine(run);
-  if (mode !== "step") upcoming = "";
-  if (mode === "source") body = `Protocol says:\n${step.source}`;
-  else if (undoOpen) {
+  if (undoOpen) {
     const left = Math.ceil((lastNote.undoUntil - now) / 1000);
     body = `${stepBody}\nNoted: ${lastNote.text}`;
     upcoming = `Double-tap to undo (${left}s)`;
   }
 
   const view: LensView = { header, body, next: upcoming, footer: footerFor(run, now, checklist) };
-  return checklist?.plate && mode === "step" ? { ...view, plate: checklist.plate } : view;
+  return checklist?.plate ? { ...view, plate: checklist.plate } : view;
 }
 
 type Checklist = { tag: string; body?: string; next: string; hint: string; plate?: Plate };
@@ -117,7 +109,7 @@ type Checklist = { tag: string; body?: string; next: string; hint: string; plate
 /**
  * A step checked off item by item. "each": one tap per tube, boxes show the gap before it is made.
  * "mix": the lens walks the master mix one reagent at a time with the batch total, computed from
- * the checked per-sample volume; the protocol's own line is one swipe away.
+ * the checked per-sample volume.
  */
 function checklistFor(run: Run): Checklist | null {
   const scale = stepScale(run, run.current);
@@ -173,19 +165,21 @@ function nextLine(run: Run): string {
   return line.length > NEXT_MAX_CHARS ? `${line.slice(0, NEXT_MAX_CHARS - 1)}…` : line;
 }
 
-/** First name of whoever took the timer from Telegram, as " (Rina)". */
-const who = (t: Timer) => (t.takenBy ? ` (${t.takenBy.name.split(" ")[0]})` : "");
-
 function footerFor(run: Run, now: number, checklist: Checklist | null): string {
-  const running = activeTimers(run).map((t) => `${t.label} ${formatClock(t.endsAt - now)}${who(t)}`);
+  const running = activeTimers(run).map((t) => `${t.label} ${formatClock(t.endsAt - now)}`);
   const justDone = run.timers
     .filter((t) => t.done && now - t.endsAt < DONE_VISIBLE_MS)
-    .map((t) => `${t.label} DONE${who(t)}`);
+    .map((t) => `${t.label} DONE`);
   const parts = [...justDone, ...running];
+  // A timer the next tap starts says so, even while other timers run.
+  const due = itemsLeft(run) > 0 ? undefined : dueLabel(run);
+  if (due) return [`Tap: start ${due}`, ...parts].slice(0, 3).join("  ·  ");
   if (parts.length > 0) return parts.slice(0, 3).join("  ·  ");
   if (checklist) return checklist.hint;
-  const step = run.steps[run.current];
-  const first = step?.timers[0];
-  if (first) return `Swipe down to start ${first.label}`;
   return run.current < run.steps.length - 1 ? "Tap: next  ·  Hold: voice note" : "Tap menu to end run";
+}
+
+/** The timer label the next tap starts, if any. */
+function dueLabel(run: Run): string | undefined {
+  return timerDue(run) ? run.steps[run.current]?.timers.map((t) => t.label).join(" + ") : undefined;
 }

@@ -1,29 +1,24 @@
-// Drives one run: the clock, glasses input, the lens, Telegram alerts and the Notion log.
+// Drives one run: the clock, glasses input, the lens and the Notion log.
 // The run itself lives in @app/core/runner; this hook only wires it to the outside world.
 
-import { alertText, type TimerAlert } from "@app/core/alert";
 import {
   addNote,
   back,
   type Effect,
   endRun,
   formatClock,
-  markTaken,
   next,
   type Result,
   type Run,
   type RunStep,
-  setHeld,
   startRun,
-  startTimers,
   tick,
   undoNote,
 } from "@app/core/runner";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MENU } from "../../glasses/input";
 import { getLens, type Lens } from "../../glasses/lens";
-import { TiltDetector } from "../../glasses/tilt";
-import { type LensMode, type LensView, lensView } from "../../glasses/view";
+import { type LensView, lensView } from "../../glasses/view";
 import { VoiceClip } from "../../glasses/voice";
 import { api } from "../../lib/api";
 import { runStore } from "./store";
@@ -36,20 +31,6 @@ export const VOICE_PREFIX = "Voice: ";
 
 /** Voice note state, shown on the lens footer while it lasts. */
 export type VoiceState = { phase: "idle" } | { phase: "listening"; since: number } | { phase: "saving" };
-/** How often the phone asks the server who took a held timer. */
-const TAKER_POLL_MS = 4_000;
-const SOURCE_VISIBLE_MS = 6_000;
-
-function alertOf(r: Run, t: Run["timers"][number]): Omit<TimerAlert, "kind"> {
-  return {
-    runTitle: r.protocolTitle,
-    stepNumber: t.stepIndex + 1,
-    stepText: r.steps[t.stepIndex]?.text ?? "",
-    timerLabel: t.label,
-  };
-}
-
-export type Outbox = { at: number; text: string; ok: boolean; error?: string };
 
 /** Starts a new run from approved steps, or picks up `resume` where it was left. */
 export function useRun(title: string, steps: RunStep[], samples: number, resume?: Run) {
@@ -57,19 +38,15 @@ export function useRun(title: string, steps: RunStep[], samples: number, resume?
     () => resume ?? startRun(crypto.randomUUID(), title, steps, Date.now(), samples),
   );
   const [now, setNow] = useState(() => Date.now());
-  const [mode, setMode] = useState<LensMode>("step");
   const [onGlasses, setOnGlasses] = useState(false);
-  const [outbox, setOutbox] = useState<Outbox[]>([]);
   const [logUrl, setLogUrl] = useState<string | null>(null);
   const [logError, setLogError] = useState<string | null>(null);
   const runRef = useRef(run);
   const lastTick = useRef(Date.now());
-  const [headDown, setHeadDown] = useState(false);
   const [voice, setVoice] = useState<VoiceState>({ phase: "idle" });
   const [voiceError, setVoiceError] = useState<string | null>(null);
   // Off the head, nothing is drawn; on again, every line is sent fresh.
   const [wearing, setWearing] = useState(true);
-  const tiltRef = useRef(new TiltDetector());
   const lensRef = useRef<Lens | null>(null);
 
   // The ended run stays stored until Notion has it; only then is it cleared.
@@ -97,46 +74,12 @@ export function useRun(title: string, steps: RunStep[], samples: number, resume?
     saveLog(resume);
   }, [resume, saveLog]);
 
-  // Timers the server holds send their own alerts; the phone sends only for the rest (no server,
-  // Telegram off, the hand-over failed, or the server reports a failed send). The held flag is
-  // part of the stored run, so a reload never sends an alert the server already sends.
-  const update = useCallback((fn: (r: Run) => Run) => {
-    const next = fn(runRef.current);
-    if (next === runRef.current) return;
-    runRef.current = next;
-    setRun(next);
-  }, []);
-  const holdNew = useCallback(
-    (before: Run, after: Run) => {
-      const known = new Set(before.timers.map((t) => t.id));
-      for (const t of after.timers) {
-        if (known.has(t.id) || t.done) continue;
-        api
-          .holdTimer({ ...alertOf(after, t), runId: after.id, timerKey: t.id })
-          .then(() => update((r) => setHeld(r, t.id, true)))
-          .catch(() => {});
-      }
-    },
-    [update],
-  );
-
+  // A timer's warning and its end buzz the phone in the lab coat; the lens footer shows both.
   const handleEffects = useCallback(
     (effects: Effect[]) => {
       for (const effect of effects) {
-        if ((effect.type === "timer_warning" || effect.type === "timer_done") && !effect.timer.held) {
-          const r = runRef.current;
-          const alert: TimerAlert = {
-            kind: effect.type === "timer_warning" ? "warning" : "done",
-            ...alertOf(r, effect.timer),
-          };
-          const text = alertText(alert);
-          api
-            .alert(alert)
-            .then(() => setOutbox((o) => [...o, { at: Date.now(), text, ok: true }]))
-            .catch((e: Error) =>
-              setOutbox((o) => [...o, { at: Date.now(), text, ok: false, error: e.message }]),
-            );
-        }
+        if (effect.type === "timer_warning") buzz([200]);
+        if (effect.type === "timer_done") buzz([300, 150, 300, 150, 300]);
         if (effect.type === "run_ended") saveLog(effect.run);
       }
     },
@@ -145,14 +88,12 @@ export function useRun(title: string, steps: RunStep[], samples: number, resume?
 
   const apply = useCallback(
     (fn: (r: Run, t: number) => Result) => {
-      const before = runRef.current;
-      const result = fn(before, Date.now());
+      const result = fn(runRef.current, Date.now());
       runRef.current = result.run;
       setRun(result.run);
-      if (result.run.timers.length > before.timers.length) holdNew(before, result.run);
       handleEffects(result.effects);
     },
-    [handleEffects, holdNew],
+    [handleEffects],
   );
 
   const actions = {
@@ -163,14 +104,9 @@ export function useRun(title: string, steps: RunStep[], samples: number, resume?
       if (last && Date.now() <= last.undoUntil) apply(undoNote);
       else apply(back);
     },
-    startTimers: () => apply(startTimers),
     note: (text: string, stepIndex?: number) => apply((r, t) => addNote(r, text, t, stepIndex)),
     undo: () => apply(undoNote),
     end: () => apply(endRun),
-    showSource: () => {
-      setMode("source");
-      setTimeout(() => setMode("step"), SOURCE_VISIBLE_MS);
-    },
   };
   const actionsRef = useRef(actions);
   actionsRef.current = actions;
@@ -186,49 +122,9 @@ export function useRun(title: string, steps: RunStep[], samples: number, resume?
     return () => clearInterval(id);
   }, [apply]);
 
-  // Who took a timer from Telegram. Polls only while a timer is running or just finished, and
-  // learns after a reload which timers the server already holds.
-  const reported = useRef(new Set<string>());
-  const timerCount = run.timers.length;
-  const pollUntil = Math.max(0, ...run.timers.map((t) => t.endsAt)) + 120_000;
-  const polling = timerCount > 0 && now < pollUntil;
-  useEffect(() => {
-    if (!polling) return;
-    let stopped = false;
-    const poll = () => {
-      api
-        .heldTimers(runRef.current.id)
-        .then((list) => {
-          if (stopped) return;
-          update((start) => {
-            let r = start;
-            for (const t of list) {
-              // A send the server could not make falls back to the phone for what is left.
-              r = setHeld(r, t.timerKey, t.failed === null);
-              if (t.taker) r = markTaken(r, t.timerKey, t.taker);
-            }
-            return r;
-          });
-          const failed = list.find((t) => t.failed !== null && !reported.current.has(t.timerKey));
-          if (failed) {
-            reported.current.add(failed.timerKey);
-            setOutbox((o) => [...o, { at: Date.now(), text: "", ok: false, error: failed.failed ?? "" }]);
-          }
-        })
-        .catch(() => {});
-    };
-    poll();
-    const id = setInterval(poll, TAKER_POLL_MS);
-    return () => {
-      stopped = true;
-      clearInterval(id);
-    };
-  }, [polling, update]);
-
   // Glasses.
   useEffect(() => {
     let off: (() => void) | undefined;
-    let offImu: (() => void) | undefined;
     let offWear: (() => void) | undefined;
     let offAudio: (() => void) | undefined;
     let clip: VoiceClip | null = null;
@@ -280,22 +176,10 @@ export function useRun(title: string, steps: RunStep[], samples: number, resume?
       off = lens.onAction((action) => {
         const a = actionsRef.current;
         if (action.type === "release") return stopVoice(lens);
-        // A tap while the lens is hidden only brings it back, and re-learns head-up.
-        if (tiltRef.current.hidden && action.type !== "menu") {
-          tiltRef.current.reset();
-          setHeadDown(false);
-          return;
-        }
         if (action.type === "next") a.next();
         else if (action.type === "back") a.back();
-        else if (action.type === "timers") a.startTimers();
-        else if (action.type === "source") a.showSource();
         else if (action.type === "hold") startVoice(lens);
-        else if (action.type === "menu") {
-          if (action.id === MENU.startTimers) a.startTimers();
-          if (action.id === MENU.undoNote) a.undo();
-          if (action.id === MENU.endRun) a.end();
-        }
+        else if (action.type === "menu" && action.id === MENU.endRun) a.end();
       });
       offAudio = lens.onAudio((pcm) => {
         if (clip && !clip.add(pcm)) stopVoice(lens);
@@ -304,15 +188,10 @@ export function useRun(title: string, steps: RunStep[], samples: number, resume?
         if (on) lens.invalidate();
         setWearing(on);
       });
-      const tilt = tiltRef.current;
-      offImu = lens.onImu((sample) => {
-        if (tilt.feed(sample)) setHeadDown(tilt.hidden);
-      });
     });
     return () => {
       cancelled = true;
       off?.();
-      offImu?.();
       offWear?.();
       offAudio?.();
     };
@@ -330,7 +209,7 @@ export function useRun(title: string, steps: RunStep[], samples: number, resume?
     runStore.save(run);
   }, [run]);
 
-  const view = withVoice(lensView(run, now, headDown ? "hidden" : mode), voice, now);
+  const view = withVoice(lensView(run, now), voice, now);
   const viewRef = useRef(view);
   viewRef.current = view;
   // Redraw only when a line changes; the key is the four lines joined.
@@ -346,10 +225,7 @@ export function useRun(title: string, steps: RunStep[], samples: number, resume?
     run,
     now,
     view,
-    headDown,
     onGlasses,
-    outbox,
-    heldCount: run.timers.filter((t) => t.held).length,
     logUrl,
     logError,
     saving,
@@ -368,4 +244,13 @@ function withVoice(view: LensView, voice: VoiceState, now: number): LensView {
       ? `REC ${formatClock(now - voice.since)}  ·  Release to save note`
       : "Saving voice note…";
   return { ...view, footer };
+}
+
+/** Vibrates the phone where the browser allows it; silent elsewhere. */
+function buzz(pattern: number[]): void {
+  try {
+    navigator.vibrate?.(pattern);
+  } catch {
+    // Some hosts expose vibrate but refuse it; the lens footer still shows the timer.
+  }
 }

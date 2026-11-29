@@ -1,6 +1,5 @@
 // Calls to apps/api. Every failure comes back as one plain sentence from the server.
 
-import type { Taker, TimerAlert } from "@app/core/alert";
 import { canStart, type GuardedStep, guardProtocol } from "@app/core/guard";
 import { splitProtocol } from "@app/core/parse";
 import type { Run } from "@app/core/runner";
@@ -23,7 +22,8 @@ async function post<T>(path: string, body: unknown): Promise<T> {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  if (noServer) throw new OfflineError("This build has no Glovology server, so Notion and Telegram are off.");
+  if (noServer)
+    throw new OfflineError("This build has no Glovology server, so Notion, voice notes and photos are off.");
   let res: Response;
   try {
     const code = readLabCode();
@@ -61,7 +61,6 @@ export const api = {
     }),
   notionProtocol: (url: string) => post<{ title: string; text: string }>("/api/notion/protocol", { url }),
   runLog: (run: Run) => post<{ url: string }>("/api/notion/run-log", run),
-  alert: (alert: TimerAlert) => post<{ ok: true }>("/api/alert", alert),
   /** Words of a voice note held on the glasses. */
   voice: (wav: Uint8Array<ArrayBuffer>) =>
     request<{ text: string }>("/api/voice", {
@@ -71,17 +70,4 @@ export const api = {
     }).then((r) => r.text),
   /** Text of a printed protocol from a photo (data URL), for the scientist to check. */
   photo: (image: string) => post<{ text: string }>("/api/photo", { image }).then((r) => r.text),
-  /** Hands a timer to the server, which sends its Telegram alerts with an "I've Got It" button. */
-  holdTimer: (timer: HeldTimerRequest) => post<HeldTimer>("/api/timers", timer),
-  heldTimers: (runId: string) =>
-    request<{ timers: HeldTimer[] }>(`/api/timers/${encodeURIComponent(runId)}`).then((r) => r.timers),
-};
-
-export type HeldTimerRequest = Omit<TimerAlert, "kind"> & { runId: string; timerKey: string };
-export type HeldTimer = {
-  timerKey: string;
-  endsAt: number;
-  done: boolean;
-  taker: Taker | null;
-  failed: string | null;
 };

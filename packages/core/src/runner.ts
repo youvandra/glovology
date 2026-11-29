@@ -2,12 +2,11 @@
 // step's text or numbers. Every function is pure (state in, state out) so the glasses page, the
 // phone page and the tests drive the same logic with their own clock.
 
-import type { Taker } from "./alert";
 import type { GuardedStep } from "./guard";
 import { clampSamples, mixLines, type StepScale } from "./scale";
 
 export const UNDO_WINDOW_MS = 5_000;
-/** Telegram warns this long before a timer ends. */
+/** The lens warns this long before a timer ends. */
 export const WARN_BEFORE_MS = 60_000;
 
 export type Timer = {
@@ -18,10 +17,6 @@ export type Timer = {
   endsAt: number;
   warned: boolean;
   done: boolean;
-  /** Set when a teammate pressed "I've Got It" on the Telegram alert. */
-  takenBy?: Taker;
-  /** The server holds this timer and sends its Telegram alerts; the phone stays quiet for it. */
-  held?: boolean;
 };
 
 export type Note = {
@@ -129,8 +124,19 @@ function moveTo(run: Run, target: number, now: number): Run {
 }
 
 /**
- * At an "each" or "mix" step a tap checks off the next tube or reagent, so none can be skipped or
- * done twice; once every item is done the next tap moves on.
+ * True when the current step has a timer that a tap should start: none of its timers was started
+ * since the step was entered, and none is still running from an earlier visit.
+ */
+export function timerDue(run: Run): boolean {
+  const step = run.steps[run.current];
+  const visit = run.visits.at(-1);
+  if (!step || step.timers.length === 0 || !visit) return false;
+  return !run.timers.some((t) => t.stepIndex === run.current && (!t.done || t.startedAt >= visit.enteredAt));
+}
+
+/**
+ * The one tap. At an "each" or "mix" step it checks off the next tube or reagent, so none can be
+ * skipped or done twice. Then, at a step with a timer, the first tap starts it. Then it moves on.
  */
 export function next(run: Run, now: number): Result {
   if (run.endedAt !== null) return same(run);
@@ -138,6 +144,7 @@ export function next(run: Run, now: number): Result {
     const item = marksDone(run, run.current) + 1;
     return same({ ...run, marks: [...run.marks, { stepIndex: run.current, item, at: now }] });
   }
+  if (timerDue(run)) return startTimers(run, now);
   if (run.current >= run.steps.length - 1) return same(run);
   return same(moveTo(run, run.current + 1, now));
 }
@@ -162,7 +169,7 @@ export function startTimers(run: Run, now: number): Result {
   const step = run.steps[run.current];
   if (!step) return same(run);
   // A slot is the step's i-th timer; a slot already running is not started twice. A finished
-  // slot may run again (a second spin), under a new id so alerts and takers never mix them up.
+  // slot may run again (a second spin), under a new id so its alerts never mix with the first run's.
   const slot = (t: Timer) => t.id.split(":").slice(0, 2).join(":");
   const running = new Set(run.timers.filter((t) => !t.done).map(slot));
   const added: Timer[] = step.timers
@@ -230,28 +237,6 @@ export function endRun(run: Run, now: number): Result {
   const visits = run.visits.map((v) => (v.leftAt === null ? { ...v, leftAt: now } : v));
   const ended: Run = { ...run, endedAt: now, visits };
   return { run: ended, effects: [{ type: "run_ended", run: ended }] };
-}
-
-/** Records who took a timer from Telegram. The first taker stays; unknown ids change nothing. */
-export function markTaken(run: Run, timerId: string, taker: Taker): Run {
-  let changed = false;
-  const timers = run.timers.map((t) => {
-    if (t.id !== timerId || t.takenBy) return t;
-    changed = true;
-    return { ...t, takenBy: taker };
-  });
-  return changed ? { ...run, timers } : run;
-}
-
-/** Marks whether the server holds a timer's alerts. Unknown ids change nothing. */
-export function setHeld(run: Run, timerId: string, held: boolean): Run {
-  let changed = false;
-  const timers = run.timers.map((t) => {
-    if (t.id !== timerId || Boolean(t.held) === held) return t;
-    changed = true;
-    return { ...t, held };
-  });
-  return changed ? { ...run, timers } : run;
 }
 
 /** Running timers, soonest first. */

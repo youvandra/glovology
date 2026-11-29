@@ -13,6 +13,9 @@ test("sample protocol goes from review to a run", async ({ page }) => {
 
   const lens = page.getByRole("img", { name: /^Lens:/ });
   await expect(lens).toContainText("STEP 1/10");
+  // Step 1 has a timer: the first tap starts it, the next one moves on.
+  await page.getByRole("button", { name: "Start 3 min" }).click();
+  await expect(lens).toContainText("3 min 2:5");
   await page.getByRole("button", { name: "Next Step" }).click();
   await expect(lens).toContainText("STEP 2/10");
   await expect(lens).toContainText("250 μL");
@@ -22,6 +25,9 @@ test("an unfinished run comes back after a reload", async ({ page }) => {
   await page.goto("/?sample=run");
   const lens = page.getByRole("img", { name: /^Lens:/ });
   await expect(lens).toContainText("STEP 1/10");
+  // Step 1 has a timer: the first tap starts it, the next one moves on.
+  await page.getByRole("button", { name: "Start 3 min" }).click();
+  await expect(lens).toContainText("3 min 2:5");
   await page.getByRole("button", { name: "Next Step" }).click();
   await expect(lens).toContainText("STEP 2/10");
   await page.reload();

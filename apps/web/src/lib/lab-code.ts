@@ -1,5 +1,5 @@
 // The lab's join code, entered once on this phone. Sent with every call that reaches the lab's
-// Telegram or Notion; the server refuses those calls without it.
+// Notion or the voice and photo models; the server refuses those calls without it.
 
 const KEY = "glovology.lab-code.v1";
 
