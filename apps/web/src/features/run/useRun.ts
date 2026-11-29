@@ -52,6 +52,8 @@ export function useRun(title: string, steps: RunStep[], samples: number, resume?
   // Off the head, nothing is drawn; on again, every line is sent fresh.
   const [wearing, setWearing] = useState(true);
   const lensRef = useRef<Lens | null>(null);
+  /** Finishes a voice note being recorded or saved; End Run waits for it so the note is in the log. */
+  const finishVoice = useRef<(() => Promise<void>) | null>(null);
 
   // The ended run stays stored until Notion has it; only then is it cleared.
   const [saving, setSaving] = useState(false);
@@ -115,7 +117,11 @@ export function useRun(title: string, steps: RunStep[], samples: number, resume?
     },
     note: (text: string, stepIndex?: number) => apply((r, t) => addNote(r, text, t, stepIndex)),
     undo: () => apply(undoNote),
-    end: () => apply(endRun),
+    end: () => {
+      const pending = finishVoice.current?.();
+      if (pending) pending.finally(() => apply(endRun));
+      else apply(endRun);
+    },
   };
   const actionsRef = useRef(actions);
   actionsRef.current = actions;
@@ -139,6 +145,8 @@ export function useRun(title: string, steps: RunStep[], samples: number, resume?
     let clip: VoiceClip | null = null;
     let heldAt = 0;
     let cancelled = false;
+    /** The transcription in flight, if any. */
+    let saving: Promise<void> | null = null;
 
     // Hold: the step is flagged and the glasses mic records until release (or the length cap).
     // A short hold, a refused mic or a failed transcription leaves the plain flag.
@@ -148,7 +156,11 @@ export function useRun(title: string, steps: RunStep[], samples: number, resume?
       heldAt = runRef.current.current;
       setVoice({ phase: "listening", since: Date.now() });
       lens.mic(true).then((ok) => {
-        if (!ok) stopVoice(lens);
+        // A very short hold may already be over: turn the mic back off instead of leaving it open.
+        if (!ok || !clip) {
+          if (ok) lens.mic(false);
+          stopVoice(lens);
+        }
       });
     };
     const stopVoice = (lens: Lens) => {
@@ -165,7 +177,7 @@ export function useRun(title: string, steps: RunStep[], samples: number, resume?
         return;
       }
       setVoice({ phase: "saving" });
-      api
+      saving = api
         .voice(wav)
         .then((text) => {
           setVoiceError(null);
@@ -176,12 +188,19 @@ export function useRun(title: string, steps: RunStep[], samples: number, resume?
           setVoiceError(e instanceof Error ? e.message : "The voice note was not saved.");
           flag();
         })
-        .finally(() => setVoice({ phase: "idle" }));
+        .finally(() => {
+          saving = null;
+          setVoice({ phase: "idle" });
+        });
     };
     getLens().then((lens) => {
       if (!lens || cancelled) return;
       lensRef.current = lens;
       setOnGlasses(true);
+      finishVoice.current = () => {
+        if (clip) stopVoice(lens);
+        return saving ?? Promise.resolve();
+      };
       off = lens.onAction((action) => {
         const a = actionsRef.current;
         if (action.type === "release") return stopVoice(lens);
@@ -200,6 +219,12 @@ export function useRun(title: string, steps: RunStep[], samples: number, resume?
     });
     return () => {
       cancelled = true;
+      // Leaving the run mid-hold must not leave the glasses microphone open.
+      if (clip) {
+        clip = null;
+        lensRef.current?.mic(false);
+      }
+      finishVoice.current = null;
       off?.();
       offWear?.();
       offAudio?.();
