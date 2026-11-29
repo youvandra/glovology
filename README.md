@@ -4,8 +4,9 @@
 before the run starts.** Gloves stay on: a tap moves on, checks off a tube or starts the step's
 timer, and the run log lands in Notion.
 
+[Demo video](https://www.youtube.com/watch?v=0gVzz7AdZFk) ·
 [Try the sample run](https://glovology.web.id/?sample=run) · [Site](https://glovology.web.id) ·
-[Glasses package (.ehpk)](https://github.com/youvandra/glovology/releases) ·
+[Glasses package (.ehpk)](https://github.com/youvandra/glovology/releases/latest) ·
 [Architecture](docs/architecture.md) · Track: AI Assistants & Work (Notion)
 
 ![A step on the lens: the step, the next step, and a tap that starts the 3 min spin](docs/screenshots/lens-tap-timer.png)
