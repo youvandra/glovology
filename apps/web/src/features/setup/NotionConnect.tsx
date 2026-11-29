@@ -7,7 +7,13 @@ const POLL_MS = 2_000;
 
 // Connect Notion: the sign-in opens in the browser, where the user picks the pages Glovology may
 // use; this phone waits for the sealed connection under a random pair id. A reload keeps waiting.
-export function NotionConnect({ onConnected }: { onConnected?: () => void } = {}) {
+export function NotionConnect({
+  onConnected,
+  onChange,
+}: {
+  onConnected?: () => void;
+  onChange?: (connected: boolean) => void;
+} = {}) {
   const [conn, setConn] = useState<NotionConnection | null>(notionConnection.read);
   const [pair, setPair] = useState<string | null>(() =>
     notionConnection.read() ? null : notionConnection.pending(),
@@ -16,6 +22,8 @@ export function NotionConnect({ onConnected }: { onConnected?: () => void } = {}
   // A ref, so a parent that re-renders every tick does not restart the polling.
   const connected = useRef(onConnected);
   connected.current = onConnected;
+  const changed = useRef(onChange);
+  changed.current = onChange;
 
   useEffect(() => {
     if (!pair) return;
@@ -35,6 +43,7 @@ export function NotionConnect({ onConnected }: { onConnected?: () => void } = {}
           setConn(found);
           setPair(null);
           connected.current?.();
+          changed.current?.(true);
           return;
         }
       } catch (e) {
@@ -64,6 +73,7 @@ export function NotionConnect({ onConnected }: { onConnected?: () => void } = {}
   const disconnect = () => {
     notionConnection.save(null);
     setConn(null);
+    onChange?.(false);
   };
 
   return (

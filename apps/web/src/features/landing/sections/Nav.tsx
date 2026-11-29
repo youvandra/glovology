@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Wordmark } from "../../../components/Wordmark";
-import { nav, SAMPLE_RUN } from "../content";
+import { APP, nav } from "../content";
 import { SiteButton } from "../ui";
 
 function MenuButton({ open, onClick }: { open: boolean; onClick: () => void }) {
@@ -63,8 +63,8 @@ export function Nav() {
             ))}
           </nav>
           <div className="hidden desk:block">
-            <SiteButton href={SAMPLE_RUN} variant="nav" small>
-              Try the Sample Run
+            <SiteButton href={APP} variant="nav" small>
+              Open the App
             </SiteButton>
           </div>
           <div className="desk:hidden">
@@ -88,11 +88,8 @@ export function Nav() {
                   {item.label}
                 </a>
               ))}
-              <a
-                href={SAMPLE_RUN}
-                className="bg-site-ink px-2 py-3 text-site-body font-semibold text-site-bg"
-              >
-                Try the Sample Run
+              <a href={APP} className="bg-site-ink px-2 py-3 text-site-body font-semibold text-site-bg">
+                Open the App
               </a>
             </div>
           </div>

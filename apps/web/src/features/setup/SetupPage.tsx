@@ -3,6 +3,7 @@ import { Pill } from "../../components/Pill";
 import { Button } from "../../components/ui/Button";
 import { api, type ParseResult } from "../../lib/api";
 import { readLabCode, saveLabCode } from "../../lib/lab-code";
+import { notionConnection } from "../../lib/notion-connection";
 import { photoFromEvenApp, shrinkFile } from "../../lib/photo";
 import { NotionConnect } from "./NotionConnect";
 import { SAMPLE_PROTOCOL } from "./sample";
@@ -23,6 +24,8 @@ export function SetupPage({ onParsed }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [labCode, setLabCode] = useState(readLabCode);
+  /** The page import needs a Notion to read from: the user's own, or the lab's behind its code. */
+  const [ownNotion, setOwnNotion] = useState(() => notionConnection.read() !== null);
   const [labSaved, setLabSaved] = useState(() => readLabCode() !== "");
 
   async function importNotion() {
@@ -84,60 +87,27 @@ export function SetupPage({ onParsed }: Props) {
         </p>
       </header>
 
-      <div className="space-y-2">
-        <div className="flex items-baseline justify-between">
-          <label htmlFor="lab-code" className="font-mono text-site-tag uppercase text-ink-3">
-            Lab Code
+      <NotionConnect onChange={setOwnNotion} />
+
+      {(ownNotion || labSaved) && (
+        <div className="space-y-2">
+          <label htmlFor="notion" className="font-mono text-site-tag uppercase text-ink-3">
+            Notion Page
           </label>
-          <span className="text-app-label text-ink-3">
-            {labSaved ? "Saved on this phone" : "For the lab's Notion, voice and photos"}
-          </span>
+          <div className="flex gap-2">
+            <input
+              id="notion"
+              value={link}
+              onChange={(e) => setLink(e.target.value)}
+              placeholder="https://www.notion.so/…"
+              className="h-11 min-w-0 flex-1 rounded-control border border-line bg-surface px-3 text-app-body"
+            />
+            <Button variant="quiet" onClick={importNotion} disabled={link.trim() === "" || busy !== null}>
+              {busy === "import" ? "Importing…" : "Import"}
+            </Button>
+          </div>
         </div>
-        <div className="flex gap-2">
-          <input
-            id="lab-code"
-            type="password"
-            autoComplete="off"
-            value={labCode}
-            onChange={(e) => {
-              setLabCode(e.target.value);
-              setLabSaved(false);
-            }}
-            placeholder="From whoever set up the lab"
-            className="h-11 min-w-0 flex-1 rounded-control border border-line bg-surface px-3 text-app-body"
-          />
-          <Button
-            variant="quiet"
-            onClick={() => {
-              saveLabCode(labCode);
-              setLabSaved(labCode.trim() !== "");
-            }}
-            disabled={labSaved}
-          >
-            Save
-          </Button>
-        </div>
-      </div>
-
-      <NotionConnect />
-
-      <div className="space-y-2">
-        <label htmlFor="notion" className="font-mono text-site-tag uppercase text-ink-3">
-          Notion Page
-        </label>
-        <div className="flex gap-2">
-          <input
-            id="notion"
-            value={link}
-            onChange={(e) => setLink(e.target.value)}
-            placeholder="https://www.notion.so/…"
-            className="h-11 min-w-0 flex-1 rounded-control border border-line bg-surface px-3 text-app-body"
-          />
-          <Button variant="quiet" onClick={importNotion} disabled={link.trim() === "" || busy !== null}>
-            {busy === "import" ? "Importing…" : "Import"}
-          </Button>
-        </div>
-      </div>
+      )}
 
       <div className="space-y-2">
         <div className="flex items-baseline justify-between">
@@ -181,23 +151,9 @@ export function SetupPage({ onParsed }: Props) {
       </div>
 
       <div className="space-y-2">
-        <div className="flex items-baseline justify-between">
-          <label htmlFor="title" className="font-mono text-site-tag uppercase text-ink-3">
-            Title
-          </label>
-          <button
-            type="button"
-            onClick={() => {
-              setTitle(SAMPLE_PROTOCOL.title);
-              setText(SAMPLE_PROTOCOL.text);
-              setPhoto(null);
-              setError(null);
-            }}
-            className="text-app-label font-medium text-accent hover:underline"
-          >
-            Load Sample Protocol
-          </button>
-        </div>
+        <label htmlFor="title" className="font-mono text-site-tag uppercase text-ink-3">
+          Title
+        </label>
         <input
           id="title"
           value={title}
@@ -240,6 +196,65 @@ export function SetupPage({ onParsed }: Props) {
       >
         {busy === "check" ? "Splitting and checking…" : "Check Steps"}
       </Button>
+
+      <div className="space-y-3 border-t border-line pt-6">
+        <p className="text-app-body text-ink-2">
+          No protocol at hand? Load the sample, a plasmid miniprep, and walk it through.
+        </p>
+        <Button
+          variant="quiet"
+          className="w-full"
+          onClick={() => {
+            setTitle(SAMPLE_PROTOCOL.title);
+            setText(SAMPLE_PROTOCOL.text);
+            setPhoto(null);
+            setError(null);
+          }}
+        >
+          Load Sample Protocol
+        </Button>
+      </div>
+
+      <details className="border-t border-line pt-6">
+        <summary className="cursor-pointer font-mono text-site-tag uppercase text-ink-3">Lab Server</summary>
+        <p className="mt-2 text-app-label text-ink-3">
+          Only for labs that run Glovology on their own Notion token. Your own Notion needs no code.
+        </p>
+        <div className="space-y-2 pt-3">
+          <div className="flex items-baseline justify-between">
+            <label htmlFor="lab-code" className="font-mono text-site-tag uppercase text-ink-3">
+              Lab Code
+            </label>
+            <span className="text-app-label text-ink-3">
+              {labSaved ? "Saved on this phone" : "For the lab's Notion, voice and photos"}
+            </span>
+          </div>
+          <div className="flex gap-2">
+            <input
+              id="lab-code"
+              type="password"
+              autoComplete="off"
+              value={labCode}
+              onChange={(e) => {
+                setLabCode(e.target.value);
+                setLabSaved(false);
+              }}
+              placeholder="From whoever set up the lab"
+              className="h-11 min-w-0 flex-1 rounded-control border border-line bg-surface px-3 text-app-body"
+            />
+            <Button
+              variant="quiet"
+              onClick={() => {
+                saveLabCode(labCode);
+                setLabSaved(labCode.trim() !== "");
+              }}
+              disabled={labSaved}
+            >
+              Save
+            </Button>
+          </div>
+        </div>
+      </details>
     </section>
   );
 }

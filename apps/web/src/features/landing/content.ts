@@ -1,5 +1,6 @@
 // Landing copy and links, as written in the Framer design. Components only lay this out.
 
+export const APP = "./#/";
 export const SAMPLE_RUN = "./?sample=run#/";
 export const GITHUB = "https://github.com/youvandra/glovology";
 export const EVEN_G2 = "https://www.evenrealities.com";
@@ -298,6 +299,7 @@ export const footer = {
       links: [
         { label: "Source Code", href: GITHUB },
         { label: "Even Realities G2", href: EVEN_G2 },
+        { label: "Open the App", href: APP },
         { label: "Try the Sample Run", href: SAMPLE_RUN },
       ],
     },

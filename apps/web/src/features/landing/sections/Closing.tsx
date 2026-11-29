@@ -1,6 +1,6 @@
 import { Handshake } from "@phosphor-icons/react";
 import { Wordmark } from "../../../components/Wordmark";
-import { cta, footer, GITHUB, SAMPLE_RUN } from "../content";
+import { APP, cta, footer, GITHUB } from "../content";
 import { GitHubIcon } from "../icons";
 import { BracketLabel, SiteButton } from "../ui";
 
@@ -32,7 +32,7 @@ export function Cta() {
             </SiteButton>
           </div>
           <div className="flex-1 [&>a]:w-full">
-            <SiteButton href={SAMPLE_RUN}>Try the Sample Run</SiteButton>
+            <SiteButton href={APP}>Open the App</SiteButton>
           </div>
         </div>
       </div>

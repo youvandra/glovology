@@ -1,7 +1,7 @@
 import { Target } from "@phosphor-icons/react";
 import type { ComponentType, SVGProps } from "react";
 import { Pill } from "../../../components/Pill";
-import { GITHUB, hero, SAMPLE_RUN, worksWith } from "../content";
+import { APP, hero, SAMPLE_RUN, worksWith } from "../content";
 import {
   ArticleIcon,
   BarsIcon,
@@ -56,9 +56,9 @@ export function Hero() {
             <p className="max-w-xl text-site-body text-site-ink-2">{hero.body}</p>
           </div>
           <div className="flex flex-wrap items-center gap-4">
-            <SiteButton href={SAMPLE_RUN}>Try the Sample Run</SiteButton>
-            <SiteButton href={GITHUB} variant="secondary" external icon={<ArticleIcon className="size-6" />}>
-              View on GitHub
+            <SiteButton href={APP}>Open the App</SiteButton>
+            <SiteButton href={SAMPLE_RUN} variant="secondary" icon={<ArticleIcon className="size-6" />}>
+              Try the Sample Run
             </SiteButton>
           </div>
         </div>
