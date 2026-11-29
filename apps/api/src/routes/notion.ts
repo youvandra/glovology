@@ -20,13 +20,15 @@ type State = { p: string; e: number };
 const PAIR = /^[a-f0-9]{32}$/;
 const STATE_TTL_MS = 10 * 60_000;
 
-/** A short page for the browser tab that finished signing in. */
-function page(c: Context, title: string, body: string, status: 200 | 400 | 503 = 200) {
+/** A short page for the browser tab that finished signing in. `back` sends it on to the app. */
+function page(c: Context, title: string, body: string, status: 200 | 400 | 503 = 200, back = false) {
   const esc = (s: string) => s.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
   return c.html(
     `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">` +
       `<title>${esc(title)}</title><body style="font:16px system-ui;background:#06100a;color:#d7f5df;padding:32px;max-width:520px">` +
-      `<h1 style="font-size:22px">${esc(title)}</h1><p>${esc(body)}</p></body>`,
+      (back ? `<meta http-equiv="refresh" content="2;url=/#/">` : "") +
+      `<h1 style="font-size:22px">${esc(title)}</h1><p>${esc(body)}</p>` +
+      `<p><a href="/#/" style="color:#5dff8f">Back to Glovology</a></p></body>`,
     status,
   );
 }
@@ -72,7 +74,9 @@ export function notionRoutes({ deps, daily }: RouteContext) {
         return page(
           c,
           "Notion connected",
-          `Glovology can now use the pages you picked in ${grant.workspaceName}. Go back to Glovology; this tab can close.`,
+          `Glovology can now use the pages you picked in ${grant.workspaceName}. Taking you back to Glovology.`,
+          200,
+          true,
         );
       } catch (err) {
         if (err instanceof NotionOAuthFailed) return page(c, "Notion was not connected", err.message, 503);

@@ -30,6 +30,15 @@ export function NotionConnect({
     let stopped = false;
     const poll = async () => {
       if (stopped) return;
+      // Another tab of the app may have collected the connection already.
+      const have = notionConnection.read();
+      if (have) {
+        setConn(have);
+        setPair(null);
+        connected.current?.();
+        changed.current?.(true);
+        return;
+      }
       if (!notionConnection.pending()) {
         setPair(null);
         return setError("Notion sign-in timed out. Try Connect Notion again.");
