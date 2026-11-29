@@ -33,7 +33,7 @@ sentence it came from, by code, before the run started.**
 | Record          | `packages/core/src/record.ts` | The run as text; which notes and marks belong to which step visit          |
 | Lens            | `apps/web/src/glasses/`    | What the lens shows (`view.ts`), drawing (`lens.ts`), gestures (`input.ts`), plate image, voice clip |
 | Companion       | `apps/web/src/features/`   | Setup, Review, Run screens; the landing page                               |
-| API             | `apps/api/src/app.ts`      | Parse, Notion import and run log, voice, photo; limits and lab code         |
+| API             | `apps/api/src/`            | `app.ts` wires middleware (CORS, body size, per-client rate, lab code, errors) to `routes/` (parse, Notion, media); `services/` call the model, Notion and the media models; `env.ts` checks every variable at start |
 
 The phone imports the same `packages/core` the server runs, so a build with no server still splits
 and guards a protocol on the phone.
@@ -146,10 +146,10 @@ The guard checks numbers. A wrong reagent name with the right volume passes it.
 | Timer warning                | 1 min before the end                                       | `WARN_BEFORE_MS`, `runner.ts` |
 | Samples per run              | 1 to 96; wells named A1-H12 past 12                        | `MAX_SAMPLES`, `scale.ts`     |
 | Master mix factor            | `N + max(1, ceil(N / 10))`                                 | `mixFactor`, `scale.ts`       |
-| Voice note                   | 12 s on the glasses, 15 s server cap, 0.4 s minimum         | `voice.ts`, `app.ts`          |
-| Protocol size                | 30,000 characters                                          | `MAX_PROTOCOL_CHARS`, `app.ts` |
-| Daily caps (all clients)     | parse 300, Notion read 300, run log 100, voice 300, photo 40 | `DAILY_CAPS`, `limits.ts`   |
-| Per client                   | 30 POST per minute                                         | `PER_MINUTE`, `limits.ts`     |
+| Voice note                   | 12 s on the glasses, 15 s server cap, 0.4 s minimum         | `voice.ts`, `routes/media.ts` |
+| Protocol size                | 30,000 characters                                          | `MAX_PROTOCOL_CHARS`, `routes/context.ts` |
+| Daily caps (all clients)     | parse 300, Notion read 300, run log 100, voice 300, photo 40 | `DAILY_CAPS`, `rate-limit.ts` |
+| Per client                   | 30 POST per minute                                         | `PER_MINUTE`, `rate-limit.ts` |
 | Lens                         | 576×288; footer shows up to 3 timers; a done timer stays 30 s | `view.ts`, `lens.ts`       |
 
 ## 10. Server routes

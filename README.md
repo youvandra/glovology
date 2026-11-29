@@ -110,7 +110,7 @@ row per way a wrong number could reach the lens with its test, is
 | Criterion      | Where Glovology shows it                                                                                                            |
 | -------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | Usefulness     | Gloves stay on for the whole run, and the number on the lens is proven to be the protocol's ([Why](#why))                          |
-| Read and write | Reads a protocol from a Notion page; writes the run log back as a Notion page with a row per step visit (`apps/api/src/notion.ts`) |
+| Read and write | Reads a protocol from a Notion page; writes the run log back as a Notion page with a row per step visit (`apps/api/src/services/notion.ts`) |
 | Technical      | Deterministic guard over model output, exact-decimal batches, Gray8 plate image, glasses mic to text (`packages/core`, `apps/web/src/glasses`) |
 | UX             | Three gestures; the footer always says what the next tap does ("Tap: start 3 min"); 5 s undo                                       |
 | Safety         | Nothing reaches the lens unchecked; keys stay on the server behind a lab code; no video is recorded                                |
@@ -137,8 +137,8 @@ Node 24 (as in `.github/workflows/verify.yml`), npm workspaces.
 ```console
 $ npm ci
 $ npm test
- Test Files  12 passed (12)
-      Tests  109 passed (109)
+ Test Files  13 passed (13)
+      Tests  111 passed (111)
 $ npm run verify        # lint, typecheck, tests, design-token and duplicate guards, build
 $ npx playwright test   # 6 browser tests: sample review to run, reload mid-run, master mix
 ```
@@ -161,7 +161,7 @@ $ VITE_API_URL=https://glovology.web.id npm run pack  # with Notion, voice and p
 | `packages/core`         | Number guard, step parser, run state, batches, run record            | `src/guard.ts`  |
 | `apps/web/src/glasses`  | Lens view, drawing through the Even Hub SDK, gestures, plate, voice | `view.ts`       |
 | `apps/web/src/features` | Companion: Setup, Review, Run; the landing page                      | `run/useRun.ts` |
-| `apps/api`              | Hono API: parse, Notion import and run log, voice, photo, limits     | `src/app.ts`    |
+| `apps/api`              | Hono API: `routes/`, `middleware/` (rate, lab code, errors), `services/` (model, Notion, media) | `src/app.ts`    |
 | `eval`                  | 20 OpenWetWare protocols and the guard's results on them             | `RESULTS.md`    |
 | `scripts`               | `verify.sh`, `eval.ts`, `pack.mjs`                                   | `verify.sh`     |
 
@@ -198,7 +198,7 @@ What you trust today:
 
 | Piece                     | Status                                                                                        |
 | ------------------------- | --------------------------------------------------------------------------------------------- |
-| Guard, run, batches       | Working: 109 unit tests, 6 browser tests, 0 of 807 on the offline eval                        |
+| Guard, run, batches       | Working: 111 unit tests, 6 browser tests, 0 of 807 on the offline eval                        |
 | Glasses                   | Checked in evenhub-simulator 0.9.5 through its automation API; no G2 hardware has run it      |
 | Site and API              | Live at glovology.web.id; parsing runs the line splitter (no model key on the server yet)     |
 | Notion import and run log | Built; block conversion and batching are unit-tested; a live run with a lab's Notion is pending |

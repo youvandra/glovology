@@ -1,7 +1,7 @@
 // Notion: read a protocol page, write a run log page.
 
 import type { RunRecord } from "@app/core/record";
-import { env } from "./env";
+import { env } from "../env";
 import { blocksToText, type NotionBlock, notionId, runLogPlan, runLogTitle } from "./notion-format";
 
 export class NotionUnavailable extends Error {}

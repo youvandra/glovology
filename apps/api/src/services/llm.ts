@@ -1,7 +1,7 @@
 // One call to an OpenAI-compatible chat endpoint (SumoPod, OpenRouter). The reply is draft text;
 // the number guard decides what reaches the lens.
 
-import { env } from "./env";
+import { env } from "../env";
 
 export class LlmUnavailable extends Error {}
 

@@ -2,6 +2,8 @@
 // so every route that reaches one of them is capped per client per minute and in total per day.
 // Counters live in memory: a restart resets them, which only ever loosens a cap for one day.
 
+import type { MiddlewareHandler } from "hono";
+
 export type Route = "parse" | "notion_read" | "run_log" | "voice" | "photo";
 
 /** Calls per UTC day across all clients. Model calls are the paid ones. */
@@ -58,4 +60,17 @@ export class Limits {
       if (!times.some((t) => t > since)) this.recent.delete(client);
     }
   }
+}
+
+/** nginx overwrites X-Real-IP with the peer address; local calls have none. */
+const clientOf = (header: string | undefined) => header?.trim() || "local";
+
+/** Refuses a client past its per-minute POST budget with a plain 429. */
+export function perClientLimit(limits: Limits, now: () => number): MiddlewareHandler {
+  return async (c, next) => {
+    if (c.req.method === "POST" && !limits.allowClient(clientOf(c.req.header("x-real-ip")), now())) {
+      return c.json({ error: "Too many requests. Wait a minute and try again." }, 429);
+    }
+    await next();
+  };
 }

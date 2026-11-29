@@ -2,10 +2,10 @@ import { guardProtocol } from "@app/core/guard";
 import { endRun, next, startRun } from "@app/core/runner";
 import { describe, expect, it, vi } from "vitest";
 import { createApp, labCodeMatches } from "./app";
-import { Limits } from "./limits";
-import { LlmUnavailable } from "./llm";
-import { MediaUnavailable } from "./media";
-import { blocksToText, NOTION_BATCH, notionId, runLogPlan } from "./notion-format";
+import { Limits } from "./middleware/rate-limit";
+import { LlmUnavailable } from "./services/llm";
+import { MediaUnavailable } from "./services/media";
+import { blocksToText, NOTION_BATCH, notionId, runLogPlan } from "./services/notion-format";
 
 const PROTOCOL = "1. Add 200 µL buffer.\n2. Incubate at 37 °C for 5 min.";
 

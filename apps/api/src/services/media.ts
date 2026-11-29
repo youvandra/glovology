@@ -2,7 +2,7 @@
 // OpenAI-compatible service. Neither result is trusted as a step: a voice note is stored as a note,
 // and a photo's text goes back to the scientist to check against the paper before the guard runs.
 
-import { env } from "./env";
+import { env } from "../env";
 
 export class MediaUnavailable extends Error {}
 
