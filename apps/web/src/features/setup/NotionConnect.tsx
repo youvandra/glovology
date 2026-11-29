@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "../../components/ui/Button";
 import { api } from "../../lib/api";
 import { type NotionConnection, newPair, notionConnection } from "../../lib/notion-connection";
@@ -13,6 +13,9 @@ export function NotionConnect({ onConnected }: { onConnected?: () => void } = {}
     notionConnection.read() ? null : notionConnection.pending(),
   );
   const [error, setError] = useState<string | null>(null);
+  // A ref, so a parent that re-renders every tick does not restart the polling.
+  const connected = useRef(onConnected);
+  connected.current = onConnected;
 
   useEffect(() => {
     if (!pair) return;
@@ -31,7 +34,7 @@ export function NotionConnect({ onConnected }: { onConnected?: () => void } = {}
           notionConnection.setPending(null);
           setConn(found);
           setPair(null);
-          onConnected?.();
+          connected.current?.();
           return;
         }
       } catch (e) {
@@ -43,7 +46,7 @@ export function NotionConnect({ onConnected }: { onConnected?: () => void } = {}
     return () => {
       stopped = true;
     };
-  }, [pair, onConnected]);
+  }, [pair]);
 
   const connect = useCallback(() => {
     const next = newPair();
