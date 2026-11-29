@@ -58,6 +58,7 @@ else
   one "the first tap on a timed step starts its timer, the next moves on" packages/core/src/runner.test.ts "starts a step's timer on the first tap"
   one "master mix totals are exact decimals computed by code" packages/core/src/scale.test.ts "multiplies exactly, with no float tail"
   one "the lens draws Greek mu, since the G2 font lacks the micro sign" apps/web/src/glasses/glasses.test.ts "swaps the micro sign"
+  one "a forged Notion connection is refused, and the lab's Notion still needs the code" apps/api/src/notion-connect.test.ts "refuses an altered connection"
   one "a run log naming a step the run lacks is refused" apps/api/src/app.test.ts "keeps samples and marks, and refuses a mark"
 fi
 

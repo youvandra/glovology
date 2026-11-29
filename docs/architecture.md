@@ -125,6 +125,8 @@ Test names are `it(...)` cases in the files named.
 | 12  | The lens drops µ and shows "250 L"   | µ mapped to Greek mu for drawing                    | `glasses.test.ts` swaps the micro sign the G2 font lacks for Greek mu |
 | 13  | A forged run log names a step the run lacks | zod schema refuses it                        | `app.test.ts` keeps samples and marks, and refuses a mark on a step the run does not have |
 | 14  | Anyone spends the lab's model or writes its Notion | Lab code on Notion, voice and photo routes | `app.test.ts` refuses Notion, voice and photo routes without the right code |
+| 16  | A forged or altered Notion connection | AES-GCM tag check; 401                             | `notion-connect.test.ts` refuses an altered connection, and still needs the lab code without one |
+| 17  | A replayed or late sign-in            | Sealed state with a 10-minute expiry; pair taken once | `notion-connect.test.ts` refuses an expired or forged sign-in state and a bad pair id |
 | 15  | A photo misread                      | Check Steps stays locked until "I checked every number" is ticked, then the same guard | Manual (Setup screen) |
 
 The guard checks numbers. A wrong reagent name with the right volume passes it.
@@ -137,6 +139,10 @@ The guard checks numbers. A wrong reagent name with the right volume passes it.
 3. **The protocol** is trusted as written: the guard proves the lens matches it, and cannot prove
    the protocol right.
 4. **The phone** keeps the run (Even host storage and WebView localStorage) until Notion has it.
+5. **Notion connections.** With Connect Notion, Notion's own consent screen limits the token to the
+   pages the user picked. The server seals the token (AES-256-GCM, key `NOTION_SEAL_KEY`) and hands
+   the blob to the phone through a one-time pairing (random 128-bit id, 10 minutes); it stores no
+   token. Losing the seal key logs every phone out of Notion and exposes nothing.
 
 ## 9. Constants
 
@@ -158,7 +164,10 @@ The guard checks numbers. A wrong reagent name with the right volume passes it.
 | --------------------------- | -------- | ----------------------------------------------------------- |
 | `GET /api/health`           | no       | `{ ok: true }`                                              |
 | `POST /api/parse`           | no       | Model draft (line splitter when no model or cap), then the guard |
-| `POST /api/notion/protocol` | yes      | Reads a page under `NOTION_PROTOCOL_ROOT` only              |
-| `POST /api/notion/run-log`  | yes      | Writes the run log page: one table row per step visit, rows in batches of 100 |
+| `GET /api/notion/connect`   | no       | Starts Connect Notion: redirects to Notion with a sealed, 10-minute state |
+| `GET /api/notion/callback`  | no       | Trades Notion's code for a token, seals it, parks it under the pair id |
+| `GET /api/notion/pair/:id`  | no       | Hands the sealed connection to the phone, once              |
+| `POST /api/notion/protocol` | own connection, or lab code | Reads a page the user picked; with the lab token, a page under `NOTION_PROTOCOL_ROOT` only |
+| `POST /api/notion/run-log`  | own connection, or lab code | Writes the run log page: one table row per step visit, rows in batches of 100 |
 | `POST /api/voice`           | yes      | 16 kHz mono WAV in, text out; off until `STT_MODEL` is set  |
 | `POST /api/photo`           | yes      | Image data URL in, protocol text out; off until `VISION_MODEL` is set |

@@ -5,6 +5,7 @@ import { splitProtocol } from "@app/core/parse";
 import type { Run } from "@app/core/runner";
 import { env } from "./env";
 import { readLabCode } from "./lab-code";
+import { type NotionConnection, notionConnection } from "./notion-connection";
 
 export class ApiError extends Error {}
 /** The server could not be reached at all (no answer, as opposed to an error answer). */
@@ -29,6 +30,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     const code = readLabCode();
     const headers = new Headers(init?.headers);
     if (code) headers.set("x-lab-code", code);
+    // The user's own Notion goes only to the Notion routes.
+    const own = path.startsWith("/api/notion/") ? notionConnection.read() : null;
+    if (own) headers.set("x-notion-connection", own.connection);
     res = await fetch(`${env.VITE_API_URL}${path}`, { ...init, headers });
   } catch {
     throw new OfflineError("The Glovology server cannot be reached.");
@@ -61,6 +65,14 @@ export const api = {
     }),
   notionProtocol: (url: string) => post<{ title: string; text: string }>("/api/notion/protocol", { url }),
   runLog: (run: Run) => post<{ url: string }>("/api/notion/run-log", run),
+  /** Where the browser signs in to Notion for this pairing. */
+  notionConnectUrl: (pair: string) => `${env.VITE_API_URL}/api/notion/connect?pair=${pair}`,
+  /** The sealed connection once the sign-in finished; null while it is still under way. */
+  notionPair: (pair: string) =>
+    request<NotionConnection>(`/api/notion/pair/${pair}`).catch((e: unknown) => {
+      if (e instanceof OfflineError) throw e;
+      return null;
+    }),
   /** Words of a voice note held on the glasses. */
   voice: (wav: Uint8Array<ArrayBuffer>) =>
     request<{ text: string }>("/api/voice", {

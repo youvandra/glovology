@@ -15,11 +15,25 @@ import { parseRoutes } from "./routes/parse";
 import { complete } from "./services/llm";
 import { readPhoto, transcribe } from "./services/media";
 import { readProtocol, writeRunLog } from "./services/notion";
+import { createNotionOAuth, PairBox } from "./services/notion-oauth";
+import { createSealer } from "./services/seal";
 
 export { labCodeMatches } from "./middleware/lab-code";
 
 function defaultDeps(): Deps {
-  return { complete, readProtocol, writeRunLog, transcribe, readPhoto, labCode: env.labCode };
+  const oauth = env.notion.oauth;
+  return {
+    complete,
+    readProtocol,
+    writeRunLog,
+    transcribe,
+    readPhoto,
+    labCode: env.labCode,
+    notionConnect: oauth
+      ? { oauth: createNotionOAuth(oauth), sealer: createSealer(oauth.sealKey), pairs: new PairBox() }
+      : null,
+    now: () => Date.now(),
+  };
 }
 
 export function createApp(deps: Deps = defaultDeps(), limits = new Limits(), now = () => Date.now()) {
@@ -33,7 +47,11 @@ export function createApp(deps: Deps = defaultDeps(), limits = new Limits(), now
   // origin may call and the caps carry the protection.
   app.use(
     "/api/*",
-    cors({ origin: "*", allowMethods: ["GET", "POST"], allowHeaders: ["content-type", "x-lab-code"] }),
+    cors({
+      origin: "*",
+      allowMethods: ["GET", "POST"],
+      allowHeaders: ["content-type", "x-lab-code", "x-notion-connection"],
+    }),
   );
   app.use("/api/*", bodyLimits());
   app.use("/api/*", perClientLimit(limits, now));

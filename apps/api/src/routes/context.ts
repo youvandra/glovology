@@ -4,6 +4,8 @@ import type { Route } from "../middleware/rate-limit";
 import type { complete } from "../services/llm";
 import type { readPhoto, transcribe } from "../services/media";
 import type { readProtocol, writeRunLog } from "../services/notion";
+import type { NotionOAuth, PairBox } from "../services/notion-oauth";
+import type { Sealer } from "../services/seal";
 
 /** The outside world, passed in so tests swap each service for a stand-in. */
 export type Deps = {
@@ -12,8 +14,11 @@ export type Deps = {
   writeRunLog: typeof writeRunLog;
   transcribe: typeof transcribe;
   readPhoto: typeof readPhoto;
-  /** The lab's join code; undefined keeps the Notion, voice and photo routes closed. */
+  /** The lab's join code; undefined keeps the lab routes closed. */
   labCode: string | undefined;
+  /** "Connect Notion", or null when the server has no public integration set. */
+  notionConnect: { oauth: NotionOAuth; sealer: Sealer; pairs: PairBox } | null;
+  now: () => number;
 };
 
 export type RouteContext = {

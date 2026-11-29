@@ -25,6 +25,17 @@ const schema = z.object({
   STT_MODEL: optional,
   /** Image reading through chat completions with an image part. */
   VISION_MODEL: optional,
+  /** Public integration for "Connect Notion"; each user's token reaches only the pages they pick. */
+  NOTION_CLIENT_ID: optional,
+  NOTION_CLIENT_SECRET: optional,
+  /** 32 random bytes as hex; seals each user's Notion connection, which the phone keeps. */
+  NOTION_SEAL_KEY: optional.refine(
+    (v) => v === undefined || /^[0-9a-f]{64}$/i.test(v),
+    "must be 64 hex characters",
+  ),
+  /** This server's public origin, for the OAuth redirect, e.g. https://glovology.web.id */
+  PUBLIC_URL: url.optional(),
+  /** Lab mode: one server token for the whole lab, used when a phone has no connection of its own. */
   NOTION_TOKEN: optional,
   /** Protocols are read only from this page and the pages under it. */
   NOTION_PROTOCOL_ROOT: optional,
@@ -66,6 +77,15 @@ export function loadEnv(source: NodeJS.ProcessEnv) {
       visionModel: e.VISION_MODEL,
     },
     notion: {
+      oauth:
+        e.NOTION_CLIENT_ID && e.NOTION_CLIENT_SECRET && e.NOTION_SEAL_KEY && e.PUBLIC_URL
+          ? {
+              clientId: e.NOTION_CLIENT_ID,
+              clientSecret: e.NOTION_CLIENT_SECRET,
+              sealKey: e.NOTION_SEAL_KEY,
+              redirectUri: `${e.PUBLIC_URL.replace(/\/$/, "")}/api/notion/callback`,
+            }
+          : undefined,
       token: e.NOTION_TOKEN,
       protocolRootId: e.NOTION_PROTOCOL_ROOT,
       logParentId: e.NOTION_LOG_PARENT_ID,

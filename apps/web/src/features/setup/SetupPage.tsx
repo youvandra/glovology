@@ -4,6 +4,7 @@ import { Button } from "../../components/ui/Button";
 import { api, type ParseResult } from "../../lib/api";
 import { readLabCode, saveLabCode } from "../../lib/lab-code";
 import { photoFromEvenApp, shrinkFile } from "../../lib/photo";
+import { NotionConnect } from "./NotionConnect";
 import { SAMPLE_PROTOCOL } from "./sample";
 
 type Props = {
@@ -89,7 +90,7 @@ export function SetupPage({ onParsed }: Props) {
             Lab Code
           </label>
           <span className="text-app-label text-ink-3">
-            {labSaved ? "Saved on this phone" : "Needed for Notion, voice and photos"}
+            {labSaved ? "Saved on this phone" : "For the lab's Notion, voice and photos"}
           </span>
         </div>
         <div className="flex gap-2">
@@ -117,6 +118,8 @@ export function SetupPage({ onParsed }: Props) {
           </Button>
         </div>
       </div>
+
+      <NotionConnect />
 
       <div className="space-y-2">
         <label htmlFor="notion" className="font-mono text-site-tag uppercase text-ink-3">

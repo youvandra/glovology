@@ -301,6 +301,13 @@ export const footer = {
         { label: "Try the Sample Run", href: SAMPLE_RUN },
       ],
     },
+    {
+      title: "Legal",
+      links: [
+        { label: "Privacy Policy", href: "#/privacy" },
+        { label: "Terms of Use", href: "#/terms" },
+      ],
+    },
   ],
   copyright: "© 2026 Glovology.",
   credit: { label: "Created by", name: "Komal", avatar: img("credit-avatar.jpg") },

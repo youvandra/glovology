@@ -41,6 +41,12 @@ deliberately corrupted numbers reached the lens, with 0 correct steps blocked
 3. **Run.** The steps are now fixed. Three gestures on the glasses run the protocol, and the end of
    the run writes a log page to Notion: one row per step with its times, tubes and notes.
 
+**Your own Notion.** Setup has **Connect Notion**: you sign in to Notion and pick the pages Glovology
+may use, and from then on protocols import from them and run logs land under the one titled "Run
+Logs" (else the first page you picked). Notion's token comes back sealed with a key only the server
+has; the phone keeps the sealed copy and the server keeps none. A lab that hosts its own server can
+instead set one lab token and hand out a lab code.
+
 ```mermaid
 flowchart LR
     P[Protocol text, Notion page or photo] --> M[Model drafts steps<br/>each quotes its sentence]
@@ -94,9 +100,10 @@ PASS  a run cannot start while any step is blocked
 PASS  the first tap on a timed step starts its timer, the next moves on
 PASS  master mix totals are exact decimals computed by code
 PASS  the lens draws Greek mu, since the G2 font lacks the micro sign
+PASS  a forged Notion connection is refused, and the lab's Notion still needs the code
 PASS  a run log naming a step the run lacks is refused
 
-ALL CHECKS PASSED (14/14)
+ALL CHECKS PASSED (15/15)
 ```
 
 Each `PASS` prints the value it read or the test it ran (shortened here; run the script for all
@@ -110,7 +117,7 @@ row per way a wrong number could reach the lens with its test, is
 | Criterion      | Where Glovology shows it                                                                                                            |
 | -------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | Usefulness     | Gloves stay on for the whole run, and the number on the lens is proven to be the protocol's ([Why](#why))                          |
-| Read and write | Reads a protocol from a Notion page; writes the run log back as a Notion page with a row per step visit (`apps/api/src/services/notion.ts`) |
+| Read and write | Connect Notion (OAuth, the user picks pages); reads a protocol from a Notion page and writes the run log back as a Notion page with a row per step visit (`apps/api/src/routes/notion.ts`, `services/notion.ts`) |
 | Technical      | Deterministic guard over model output, exact-decimal batches, Gray8 plate image, glasses mic to text (`packages/core`, `apps/web/src/glasses`) |
 | UX             | Three gestures; the footer always says what the next tap does ("Tap: start 3 min"); 5 s undo                                       |
 | Safety         | Nothing reaches the lens unchecked; keys stay on the server behind a lab code; no video is recorded                                |
@@ -137,17 +144,18 @@ Node 24 (as in `.github/workflows/verify.yml`), npm workspaces.
 ```console
 $ npm ci
 $ npm test
- Test Files  13 passed (13)
-      Tests  111 passed (111)
+ Test Files  14 passed (14)
+      Tests  117 passed (117)
 $ npm run verify        # lint, typecheck, tests, design-token and duplicate guards, build
 $ npx playwright test   # 6 browser tests: sample review to run, reload mid-run, master mix
 ```
 
 Without a model key the protocol is split line by line, with the same guard. `.env.example`
 lists every variable; the API reads them in one place (`apps/api/src/env.ts`), and each missing
-integration answers in plain words instead of failing at start. Notion, voice notes and photo
-import need the lab's code: set `LAB_CODE` (8 characters or more) on the server and enter it once
-under Lab Code in Setup.
+integration answers in plain words instead of failing at start. Connect Notion needs a Notion
+public integration (redirect URI `<PUBLIC_URL>/api/notion/callback`) and `NOTION_SEAL_KEY`. The
+lab's own Notion token, voice notes and photo import need the lab's code: set `LAB_CODE` (8
+characters or more) on the server and enter it once under Lab Code in Setup.
 
 ```console
 $ npm run pack                                        # glovology.ehpk, guard on the phone only
@@ -179,8 +187,9 @@ What you trust today:
 
 - **The protocol as written.** The guard proves the lens matches the protocol and cannot prove the
   protocol right. A wrong reagent name with the right volume passes it.
-- **The server** holds the model and Notion keys behind the lab code and daily caps; the glasses
-  package holds no key.
+- **The server** holds the model key and the Notion integration's secret, behind daily caps. It keeps
+  no user's Notion token: each one is sealed (AES-256-GCM) and lives on that user's phone. The
+  glasses package holds no key.
 
 ## Even Hub Pieces
 
@@ -198,10 +207,10 @@ What you trust today:
 
 | Piece                     | Status                                                                                        |
 | ------------------------- | --------------------------------------------------------------------------------------------- |
-| Guard, run, batches       | Working: 111 unit tests, 6 browser tests, 0 of 807 on the offline eval                        |
+| Guard, run, batches       | Working: 117 unit tests, 6 browser tests, 0 of 807 on the offline eval                        |
 | Glasses                   | Checked in evenhub-simulator 0.9.5 through its automation API; no G2 hardware has run it      |
 | Site and API              | Live at glovology.web.id; parsing runs the line splitter (no model key on the server yet)     |
-| Notion import and run log | Built; block conversion and batching are unit-tested; a live run with a lab's Notion is pending |
+| Notion import and run log | Built; Connect Notion, sealing, block conversion and batching are unit-tested; a live run is pending the public integration's keys |
 | Voice notes, photo import | Built and checked against a stand-in model server; off on the live server until a model is set |
 | The model on 20 protocols | Pending; the offline eval measures the guard with scripted corruptions                        |
 

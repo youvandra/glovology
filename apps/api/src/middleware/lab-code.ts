@@ -1,5 +1,6 @@
-// Notion and the paid voice and photo models belong to one lab: only its phones, which know the
-// join code, may use them. Parsing stays open so the sample run works for anyone.
+// The lab server's own Notion token and the paid voice and photo models belong to one lab: only its
+// phones, which know the join code, may use them. A phone that connected its own Notion reaches
+// only its own pages and needs no code. Parsing stays open so the sample run works for anyone.
 
 import { timingSafeEqual } from "node:crypto";
 import type { MiddlewareHandler } from "hono";
@@ -19,10 +20,11 @@ export function labCodeMatches(expected: string | undefined, given: string | und
 /** With no code set on the server, the lab routes stay closed. */
 export function labCode(expected: string | undefined): MiddlewareHandler {
   return async (c, next) => {
-    const guarded = c.req.method === "POST" && LAB_ONLY.some((p) => c.req.path.startsWith(p));
+    const ownNotion = c.req.path.startsWith("/api/notion/") && Boolean(c.req.header("x-notion-connection"));
+    const guarded = c.req.method === "POST" && !ownNotion && LAB_ONLY.some((p) => c.req.path.startsWith(p));
     if (guarded && !labCodeMatches(expected, c.req.header("x-lab-code"))) {
       const error = expected
-        ? "Enter the lab code in Setup to use Notion, voice notes and photos."
+        ? "Connect Notion in Setup, or enter the lab code to use the lab's Notion, voice notes and photos."
         : "The server has no lab code set, so Notion, voice notes and photos are off.";
       return c.json({ error }, 403);
     }

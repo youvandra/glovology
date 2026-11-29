@@ -13,6 +13,8 @@ const PROTOCOL = "1. Add 200 µL buffer.\n2. Incubate at 37 °C for 5 min.";
 function base() {
   return {
     labCode: LAB,
+    notionConnect: null,
+    now: () => Date.now(),
     transcribe: vi.fn(async () => "pellet looked loose, spun 2 min more"),
     readPhoto: vi.fn(async () => "1. Add 200 µL buffer."),
   };
