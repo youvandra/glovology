@@ -75,6 +75,32 @@ function matchForm(text: string): string {
     .toLowerCase();
 }
 
+const WORD_CHAR = /[\p{L}\p{N}]/u;
+const DIGIT = /\d/;
+
+/**
+ * True when `needle` sits in `hay` as whole words. A plain substring test let a model quote "6 min."
+ * out of "16 min." and then show 6 min as checked; the quote must neither start nor end inside a word
+ * or a number ("1.5", "12,000" are one number).
+ */
+export function containsWhole(hay: string, needle: string): boolean {
+  if (needle.length === 0) return false;
+  for (let i = hay.indexOf(needle); i >= 0; i = hay.indexOf(needle, i + 1)) {
+    const before = hay[i - 1] ?? "";
+    const after = hay[i + needle.length] ?? "";
+    const first = needle[0] ?? "";
+    const last = needle[needle.length - 1] ?? "";
+    const startsInside =
+      (WORD_CHAR.test(first) && WORD_CHAR.test(before)) ||
+      (DIGIT.test(first) && /[.,]/.test(before) && DIGIT.test(hay[i - 2] ?? ""));
+    const endsInside =
+      (WORD_CHAR.test(last) && WORD_CHAR.test(after)) ||
+      (DIGIT.test(last) && /[.,]/.test(after) && DIGIT.test(hay[i + needle.length + 1] ?? ""));
+    if (!startsInside && !endsInside) return true;
+  }
+  return false;
+}
+
 /** "3. Add" and "Step 3:" number the list; they are not part of the instruction. */
 function withoutListNumbers(text: string): string {
   return text.replace(/(^|\s)(?:step\s+)?\d+[.):]\s+(?=[A-Z])/gi, "$1");
@@ -126,7 +152,7 @@ export function guardStep(draft: DraftStep, protocol: string, index: number): Gu
   const source = wordsToDigits(normalizeSpace(draft.source));
   const text = wordsToDigits(normalizeSpace(draft.text));
 
-  if (source.length === 0 || !matchForm(protocol).includes(matchForm(draft.source))) {
+  if (source.length === 0 || !containsWhole(matchForm(protocol), matchForm(draft.source))) {
     issues.push({
       code: "source_not_found",
       message: "The quoted source is not in the protocol text.",

@@ -195,3 +195,31 @@ describe("canStart", () => {
     expect(canStart([])).toBe(false);
   });
 });
+
+describe("source quotes", () => {
+  const protocol = "Incubate at room temperature for 16 min. Add 250 µL buffer. Spin at 1.5 x g for 2 min.";
+  const status = (text: string, source: string) => guardStep({ text, source }, protocol, 0);
+
+  it("blocks a quote cut out of a longer number", () => {
+    for (const [text, source] of [
+      ["Incubate 6 min.", "6 min."],
+      ["Add 50 µL buffer.", "50 µL buffer."],
+      ["Spin at 5 x g.", "5 x g for 2 min."],
+    ] as const) {
+      const step = status(text, source);
+      expect(step.status).toBe("blocked");
+      expect(step.issues.map((i) => i.code)).toContain("source_not_found");
+    }
+  });
+
+  it("blocks a quote that starts inside a word", () => {
+    expect(status("Cubate 16 min.", "cubate at room temperature for 16 min.").status).toBe("blocked");
+  });
+
+  it("accepts a whole sentence or a whole clause", () => {
+    expect(
+      status("Incubate 16 min at room temperature.", "Incubate at room temperature for 16 min.").status,
+    ).toBe("ok");
+    expect(status("Add 250 µL buffer.", "Add 250 µL buffer").status).toBe("ok");
+  });
+});
