@@ -124,7 +124,7 @@ export const features = {
       tab: "Number Guard",
       title: "Every Number on the Lens Comes From the Protocol",
       points: [
-        "Volumes, times, temperatures, speeds and counts, each matched with its source sentence",
+        "On 20 public protocols, 0 of 807 deliberately corrupted numbers reached the lens",
         "Master mix totals for N samples computed exactly by the app, never by the model",
       ],
       chipsTitle: "Units it reads",

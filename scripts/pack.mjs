@@ -20,12 +20,26 @@ const run = (cmd, args, env = {}) =>
 run("npm", ["run", "build", "-w", "apps/web"], { VITE_API_URL: api });
 
 const manifest = JSON.parse(readFileSync("app.json", "utf8"));
+// Each permission is declared only for a feature the build can use: voice notes and photo import
+// both go through the server, so a build with no server asks for nothing.
 manifest.permissions = api
   ? [
       {
         name: "network",
         desc: "Glovology sends protocol text to its server to split it into steps, reads and writes Notion pages, and turns voice notes and protocol photos into text.",
         whitelist: [api],
+      },
+      {
+        name: "g2-microphone",
+        desc: "Holding the touchpad records a short voice note from the glasses microphone and pins its text to the current step.",
+      },
+      {
+        name: "camera",
+        desc: "At setup, a photo of a printed protocol is read into text for the scientist to check before the run.",
+      },
+      {
+        name: "album",
+        desc: "At setup, a saved photo of a printed protocol can be picked instead of taking a new one.",
       },
     ]
   : [];
