@@ -210,7 +210,7 @@ What you trust today:
 | Guard, run, batches       | Working: 118 unit tests, 6 browser tests, 0 of 807 on the offline eval                        |
 | Glasses                   | Checked in evenhub-simulator 0.9.5 through its automation API; no G2 hardware has run it      |
 | Site and API              | Live at glovology.web.id; parsing runs the line splitter (no model key on the server yet)     |
-| Notion import and run log | Built; Connect Notion, sealing, block conversion and batching are unit-tested; a live run is pending the public integration's keys |
+| Notion import and run log | Working live: on 29 Nov a run connected a workspace through OAuth, imported the miniprep page and wrote its run log back, one table row per step visit |
 | Voice notes, photo import | Built and checked against a stand-in model server; off on the live server until a model is set |
 | The model on 20 protocols | Pending; the offline eval measures the guard with scripted corruptions                        |
 
