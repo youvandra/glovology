@@ -102,9 +102,9 @@ export function rangeEnds(value: string): string[] {
   return value.split(RANGE_SEP);
 }
 
-/** "12,000" is a thousands separator; "0,5" is a decimal comma. */
+/** "12,000" is a thousands separator; "0,5" and "0,500" are decimal commas (no number starts with 0). */
 function normalizeNumber(n: string): string {
-  if (/^\d{1,3},\d{3}$/.test(n)) return n.replace(",", "");
+  if (/^[1-9]\d{0,2},\d{3}$/.test(n)) return n.replace(",", "");
   return n.replace(",", ".");
 }
 

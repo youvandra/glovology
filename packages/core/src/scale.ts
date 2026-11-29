@@ -4,7 +4,8 @@
 // recomputed wherever it is shown or logged, so nothing derived is ever stored or trusted.
 
 import type { GuardedStep } from "./guard";
-import { type Quantity, rangeEnds } from "./quantities";
+import { normalizeSpace } from "./guard";
+import { type Quantity, rangeEnds, wordsToDigits } from "./quantities";
 
 /** How a step is repeated across samples, as the scientist marks it in review. */
 export type StepScale = "once" | "mix" | "each";
@@ -58,12 +59,14 @@ export function mixLines(
 ): MixLine[] {
   if (scale !== "mix" || step.status === "blocked" || samples < 2) return [];
   const factor = mixFactor(samples);
+  // Quantities were read from this form of the text ("ten µL" as "10 µL"), so their raw slices are found in it.
+  const text = wordsToDigits(normalizeSpace(step.text));
   let cursor = 0;
   return scalableQuantities(step).flatMap((from) => {
     const total = multiplyDecimal(from.value, factor);
-    const at = step.text.indexOf(from.raw, cursor);
+    const at = text.indexOf(from.raw, cursor);
     if (at >= 0) cursor = at + from.raw.length;
-    const reagent = at >= 0 ? reagentAfter(step.text.slice(cursor)) : "";
+    const reagent = at >= 0 ? reagentAfter(text.slice(cursor)) : "";
     return total === null ? [] : [{ from, factor, total, unit: from.unit, reagent }];
   });
 }

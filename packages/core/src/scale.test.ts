@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { guardStep } from "./guard";
+import { extractQuantities } from "./quantities";
 import { clampSamples, mixFactor, mixLines, mixLineText, multiplyDecimal, suggestScale } from "./scale";
 
 const checked = (text: string) => guardStep({ text, source: text }, text, 0);
@@ -84,5 +85,18 @@ describe("clampSamples", () => {
     expect(clampSamples(8.7)).toBe(8);
     expect(clampSamples(500)).toBe(96);
     expect(clampSamples(Number.NaN)).toBe(1);
+  });
+});
+
+describe("mix reagent names and decimal commas", () => {
+  it("names the reagent when the step spells its number", () => {
+    const protocol = "Make a master mix with ten µL 5x buffer per reaction.";
+    const step = guardStep({ text: "Make a master mix: ten µL 5x buffer.", source: protocol }, protocol, 0);
+    expect(mixLines(step, "mix", 8)[0]?.reagent).toBe("5x buffer");
+  });
+
+  it("reads 0,500 mL as half a millilitre", () => {
+    expect(extractQuantities("Add 0,500 mL")[0]?.value).toBe("0.500");
+    expect(extractQuantities("Spin at 12,000 rpm")[0]?.value).toBe("12000");
   });
 });
